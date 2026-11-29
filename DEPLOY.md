@@ -17,7 +17,7 @@ There are no servers or containers to run, and no Docker. The reasons are under 
 
 ### 1. Create the GitHub repository
 
-1. Go to https://github.com/new while signed in as **sdias876**.
+1. Go to https://github.com/new while signed in as **savio786**.
 2. For **Repository name**, enter `poker-haven`.
 3. Choose **Private** or Public. Both work, and Actions minutes are free for public repos.
 4. Leave "Add a README", ".gitignore" and "license" **unticked**, so the repo starts empty.
@@ -68,7 +68,7 @@ Go to **Settings → Environments → New environment**, name it `production`, a
 From the project folder:
 
 ```bash
-git remote add origin https://github.com/sdias876/poker-haven.git
+git remote add origin https://github.com/savio786/poker-haven.git
 git push -u origin main
 ```
 
