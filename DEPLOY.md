@@ -37,9 +37,9 @@ There are no servers or containers to run, and no Docker. The reasons are under 
 6. Click **Continue to summary**, then **Create Token**.
 7. Copy the token. Cloudflare shows it only once. Paste it straight into GitHub in step 4, not into a chat or a file.
 
-### 3. Find your Cloudflare account ID
+### 3. Account ID
 
-Open https://dash.cloudflare.com and choose your account. The **Account ID** is in the right-hand column of the account home page, under *API*. You can also find it in the address bar: `dash.cloudflare.com/<account id>/…`.
+Already set: `account_id` in `apps/worker/wrangler.jsonc`. It identifies the account but grants nothing without a token.
 
 ### 4. Add the secrets to GitHub
 
@@ -48,7 +48,6 @@ In the repo, go to **Settings → Secrets and variables → Actions → New repo
 | Name | What to put in it | Needed? |
 |---|---|---|
 | `CLOUDFLARE_API_TOKEN` | The token from step 2 | **Yes** |
-| `CLOUDFLARE_ACCOUNT_ID` | The ID from step 3 | **Yes** |
 | `JWT_SECRET` | A long random string (at least 32 characters). If you skip it, the app makes its own on first start and keeps it in the database. | Optional |
 | `ADMIN_EMAILS` | Your email address. Separate several with commas. Accounts that sign up with these addresses become admins. | Recommended |
 | `RESEND_API_KEY` | A key from https://resend.com, which has a free tier of 3,000 emails a month. Without it, emails are only logged. | Optional |

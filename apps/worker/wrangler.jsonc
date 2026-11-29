@@ -2,6 +2,8 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "poker-haven",
   "main": "src/index.ts",
+  // Cloudflare account (savio.dias@live.com). Not a secret; deploys still need an API token.
+  "account_id": "18c1e5bc19f440ec775d323ad34dccf2",
   "compatibility_date": "2025-11-01",
   // Logs and errors in the Cloudflare dashboard (Workers & Pages → poker-haven → Logs).
   "observability": { "enabled": true },
