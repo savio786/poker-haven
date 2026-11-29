@@ -164,7 +164,7 @@ export function Logo({ className = '' }: { className?: string }) {
         ))}
         <path d="M32 17c-5 8-13 12-13 19a7 7 0 0 0 12 4l-3 8h8l-3-8a7 7 0 0 0 12-4c0-7-8-11-13-19z" fill="#fbf1dc" />
       </svg>
-      <span className="font-display leading-none">
+      <span className="whitespace-nowrap font-display leading-none">
         <span className="text-gold-400">POKER</span> <span className="text-cream">HAVEN</span>
       </span>
     </div>

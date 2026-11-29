@@ -12,6 +12,8 @@ export interface SeatInfo {
   sittingOut: boolean;
   connected: boolean;
   leaving: boolean;
+  /** Avatar frame cosmetic: 'none', 'gold' or 'diamond'. */
+  frame?: string | null;
 }
 
 export interface HandPlayer {
@@ -193,6 +195,7 @@ export function reduce(s: TableState, m: ServerMsg, clientNow: number): TableSta
           sittingOut: !!m.sittingOut,
           connected: m.connected !== false,
           leaving: !!m.leaving,
+          frame: m.frame ?? null,
         };
         if (m.userId === s.me?.userId) mySeat = m.seat;
       }

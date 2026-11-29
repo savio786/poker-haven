@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
-import { api, saveSession, type LobbyTable, type Session } from '../lib/api';
+import { api, type LobbyTable, type Session } from '../lib/api';
+import { useMe } from '../lib/me';
+import { Page } from '../components/TopNav';
+import { AuthCard } from './Auth';
 import { chips } from '../state/table';
-import { Backdrop, ChipStack, Logo } from '../components/art';
+import { ChipStack } from '../components/art';
 import { countdown, useClock } from './TournamentScreen';
 
 interface TournamentRow {
@@ -84,48 +87,18 @@ function TournamentList({ session }: { session: Session | null }) {
   );
 }
 
-export function Lobby({ session, setSession, onJoin }: { session: Session | null; setSession: (s: Session | null) => void; onJoin: (tableId: string) => void }) {
+export function Lobby({ onJoin }: { onJoin: (tableId: string) => void }) {
+  const { session } = useMe();
   const [tables, setTables] = useState<LobbyTable[]>([]);
-  const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     api<{ tables: LobbyTable[] }>('/tables').then((r) => setTables(r.tables)).catch(() => setError('Could not load tables. Is the server running?'));
   }, []);
 
-  async function signIn(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const s = await api<Session>('/guest', { body: { name } });
-      saveSession(s);
-      setSession(s);
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
-    <div className="relative min-h-full overflow-x-hidden">
-      <Backdrop />
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-[#2a0710]/40 to-[#14040a]" />
-      <header className="relative z-10 flex items-center justify-between border-b-2 border-gold-500/70 bg-gradient-to-b from-[#3a0812] to-[#24050c] px-4 py-2">
-        <Logo className="text-3xl" />
-        {session && (
-          <div className="flex items-center gap-3 text-sm">
-            <span className="hidden text-cream/80 sm:inline">Playing as <b className="text-gold-300">{session.user.name}</b></span>
-            <button type="button" className="btn btn-dark px-3 py-1 text-base" onClick={() => { saveSession(null); setSession(null); }}>
-              Sign out
-            </button>
-          </div>
-        )}
-      </header>
-
-      <main className="relative z-10 mx-auto flex max-w-5xl flex-col items-center gap-8 px-4 py-10">
+    <Page>
+      <div className="flex flex-col items-center gap-8 py-4">
         <div className="text-center">
           <h1 className="font-display text-6xl leading-none text-cream drop-shadow-[0_4px_8px_rgba(0,0,0,0.7)] sm:text-7xl">
             <span className="text-gold-400">POKER</span> HAVEN
@@ -134,26 +107,7 @@ export function Lobby({ session, setSession, onJoin }: { session: Session | null
         </div>
 
         {!session ? (
-          <form onSubmit={signIn} className="fade-up relative w-full max-w-lg rounded-3xl border border-gold-500/50 bg-gradient-to-b from-[#5a0f26]/95 to-[#2a0710]/95 p-6 shadow-[0_20px_50px_rgba(0,0,0,0.6)]">
-            <div className="absolute -left-6 -top-8 hidden rotate-[-12deg] sm:block"><ChipStack amount={50_000} size={3.2} /></div>
-            <h2 className="text-center font-display text-4xl text-gold-300">Free chips on your first sign-in!</h2>
-            <p className="mb-5 text-center text-cream/80">Pick a table name and jump straight in.</p>
-            <label htmlFor="name" className="mb-1 block text-sm text-cream/70">Your table name</label>
-            <input
-              id="name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={20}
-              placeholder="e.g. RiverQueen"
-              autoComplete="nickname"
-              className="mb-4 w-full rounded-xl border border-gold-500/50 bg-black/40 px-4 py-3 text-lg text-cream placeholder:text-cream/40 focus:border-gold-300 focus:outline-none"
-            />
-            <button type="submit" disabled={busy || name.trim().length < 2} className="btn btn-gold w-full py-3 text-2xl">
-              {busy ? 'Signing in…' : 'Play as guest'}
-            </button>
-            {error && <p className="mt-3 text-center text-sm text-red-300">{error}</p>}
-            <p className="mt-4 text-center text-xs text-cream/55">Email and Google sign-in are coming. Guests keep their name on this device.</p>
-          </form>
+          <AuthCard initialMode="register" />
         ) : (
           <section className="fade-up w-full">
             <h2 className="mb-3 font-display text-3xl text-gold-300">Choose a table</h2>
@@ -184,7 +138,7 @@ export function Lobby({ session, setSession, onJoin }: { session: Session | null
           </section>
         )}
         <TournamentList session={session} />
-      </main>
-    </div>
+      </div>
+    </Page>
   );
 }

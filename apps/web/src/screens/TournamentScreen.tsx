@@ -126,8 +126,10 @@ export function TournamentScreen({ id, session, onExit }: { id: string; session:
   const registered = you && you.status !== 'eliminated' && s?.status === 'registering';
   return (
     <div className="relative min-h-full overflow-x-hidden">
-      <Backdrop />
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-[#2a0710]/50 to-[#14040a]" />
+      <div className="pointer-events-none fixed inset-0" aria-hidden>
+        <Backdrop />
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#2a0710]/50 to-[#14040a]" />
+      </div>
       <header className="relative z-10 flex items-center gap-3 border-b-2 border-gold-500/70 bg-gradient-to-b from-[#3a0812] to-[#24050c] px-3 py-2">
         <button type="button" onClick={onExit} className="btn btn-dark h-10 w-10 shrink-0 rounded-full text-xl" aria-label="Back to lobby">«</button>
         <Logo className="text-2xl" />

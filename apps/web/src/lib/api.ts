@@ -23,9 +23,9 @@ export function saveSession(s: Session | null) {
   }
 }
 
-export async function api<T>(path: string, opts: { token?: string; body?: unknown } = {}): Promise<T> {
+export async function api<T>(path: string, opts: { token?: string; body?: unknown; method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' } = {}): Promise<T> {
   const res = await fetch(`/api/v1${path}`, {
-    method: opts.body !== undefined ? 'POST' : 'GET',
+    method: opts.method ?? (opts.body !== undefined ? 'POST' : 'GET'),
     headers: { 'content-type': 'application/json', ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}) },
     body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
   });

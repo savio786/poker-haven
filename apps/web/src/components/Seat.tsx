@@ -3,6 +3,7 @@ import type { HandPlayer, SeatInfo, Turn } from '../state/table';
 import { chips } from '../state/table';
 import { Avatar } from './art';
 import { PlayingCard } from './PlayingCard';
+import { FRAMES } from '../lib/me';
 
 const ACTION_LABEL: Record<string, string> = {
   fold: 'Fold', timeout_fold: 'Fold', check: 'Check', timeout_check: 'Check', call: 'Call',
@@ -72,7 +73,7 @@ export function Seat({ seat, player, isMe, turn, now, style, deal, portrait, han
       <div className="relative flex flex-col items-center" style={{ width: 'calc(var(--u) * 13)' }}>
         {!isMe && cards}
         <div
-          className={`relative rounded-full border-[calc(var(--u)*0.3)] ${myTurn ? 'border-gold-300' : 'border-gold-700'} bg-wine-900 shadow-[0_4px_14px_rgba(0,0,0,0.7)] ${won ? 'win-glow' : ''}`}
+          className={`relative rounded-full border-[calc(var(--u)*0.3)] ${myTurn ? 'border-gold-300' : 'border-gold-700'} bg-wine-900 shadow-[0_4px_14px_rgba(0,0,0,0.7)] ${won ? 'win-glow' : FRAMES[seat.frame ?? 'none'] ?? ''}`}
           style={{ width: 'calc(var(--u) * 7.4)', height: 'calc(var(--u) * 7.4)' }}
         >
           <div className={`h-full w-full overflow-hidden rounded-full transition-opacity ${folded || seat.sittingOut ? 'opacity-40' : ''}`}>

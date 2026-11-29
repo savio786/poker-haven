@@ -4,6 +4,7 @@ import { chips } from '../state/table';
 import { ChipStack, Dealer } from './art';
 import { betPoint, buttonPoint, dealerPoint, seatPoint, type Layout } from './geometry';
 import { PlayingCard } from './PlayingCard';
+import { FELTS, useCosmetics } from '../lib/me';
 import { EmptySeat, Seat } from './Seat';
 
 const DEAL_WINDOW_MS = 2500;
@@ -22,6 +23,7 @@ export function TableStage({
   onSit: (seat: number) => void;
 }) {
   const { table, hand, seats, mySeat, turn } = state;
+  const felt = FELTS[useCosmetics().felt] ?? FELTS.crimson;
   if (!table) return null;
   const n = table.maxSeats;
   const anchor = mySeat ?? 1;
@@ -79,7 +81,7 @@ export function TableStage({
         className="absolute overflow-hidden rounded-[50%]"
         style={{
           left: `${L.felt.left}%`, right: `${L.felt.right}%`, top: `${L.felt.top}%`, bottom: `${L.felt.bottom}%`,
-          background: 'radial-gradient(ellipse at 50% 42%, #c8213f 0%, #9c1530 38%, #6a0b1f 78%, #4a0716 100%)',
+          background: felt,
           boxShadow: 'inset 0 0 calc(var(--u) * 4) rgba(0,0,0,0.65)',
         }}
       >

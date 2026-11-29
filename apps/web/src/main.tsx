@@ -1,39 +1,64 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { loadSession, type Session } from './lib/api';
+import { loadSession } from './lib/api';
+import { MeProvider, useMe } from './lib/me';
+import { AdminScreen } from './screens/Admin';
+import { OAuthLanding, ResetScreen, SignInScreen, VerifyScreen } from './screens/Auth';
+import { LeaderboardScreen } from './screens/Leaderboard';
 import { Lobby } from './screens/Lobby';
+import { ProfileScreen } from './screens/Profile';
 import { TableScreen } from './screens/TableScreen';
 import { TournamentScreen } from './screens/TournamentScreen';
 import './styles.css';
 
-/** #/table/<id> opens a ring table, #/t/<id> a tournament; anything else is the lobby. */
-function useRoute() {
-  const read = () => {
-    const m = location.hash.match(/^#\/table\/([\w-]+)$/);
-    const t = location.hash.match(/^#\/t\/([\w-]+)$/);
-    return { tableId: m ? m[1]! : null, tournamentId: t ? t[1]! : null };
-  };
-  const [route, setRoute] = useState(read);
+/** Hash routes: #/table/<id>, #/t/<id>, #/me, #/player/<id>, #/leaderboard, #/admin, #/signin, #/verify, #/reset, #/signed-in. */
+function useHash() {
+  const [hash, setHash] = useState(location.hash);
   useEffect(() => {
-    const on = () => setRoute(read());
+    const on = () => {
+      setHash(location.hash);
+      window.scrollTo(0, 0);
+    };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
-  return route;
+  return hash.replace(/^#/, '').split('?')[0] ?? '';
 }
 
 function App() {
-  const [session, setSession] = useState<Session | null>(loadSession);
-  const { tableId, tournamentId } = useRoute();
+  const { session } = useMe();
+  const path = useHash();
+  const m = (re: RegExp) => path.match(re)?.[1];
+
+  const tournamentId = m(/^\/t\/([\w-]+)$/);
   if (tournamentId) return <TournamentScreen key={tournamentId} id={tournamentId} session={session} onExit={() => (location.hash = '')} />;
-  if (tableId && session) {
-    return <TableScreen key={tableId} tableId={tableId} session={session} onExit={() => (location.hash = '')} />;
+  const tableId = m(/^\/table\/([\w-]+)$/);
+  if (tableId && session) return <TableScreen key={tableId} tableId={tableId} session={session} onExit={() => (location.hash = '')} />;
+  const playerId = m(/^\/player\/([\w-]+)$/);
+  if (playerId) return <ProfileScreen key={playerId} playerId={playerId} />;
+  switch (path) {
+    case '/me':
+      return <ProfileScreen />;
+    case '/leaderboard':
+      return <LeaderboardScreen />;
+    case '/admin':
+      return <AdminScreen />;
+    case '/signin':
+      return <SignInScreen />;
+    case '/verify':
+      return <VerifyScreen />;
+    case '/reset':
+      return <ResetScreen />;
+    case '/signed-in':
+      return <OAuthLanding />;
   }
-  return <Lobby session={session} setSession={setSession} onJoin={(id) => (location.hash = `/table/${id}`)} />;
+  return <Lobby onJoin={(id) => (location.hash = `/table/${id}`)} />;
 }
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <MeProvider initial={loadSession()}>
+      <App />
+    </MeProvider>
   </StrictMode>,
 );

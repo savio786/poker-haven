@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { Card } from '@poker-haven/engine';
+import { CARD_BACKS, useCosmetics } from '../lib/me';
 
 const SUIT: Record<string, { glyph: string; red: boolean; name: string }> = {
   s: { glyph: '♠', red: false, name: 'spades' },
@@ -25,20 +26,21 @@ export function PlayingCard({
   dim?: boolean;
   highlight?: boolean;
 }) {
+  const back = CARD_BACKS[useCosmetics().cardBack] ?? CARD_BACKS.crimson!;
   const size: CSSProperties = { width: `calc(var(--u) * ${w})`, height: `calc(var(--u) * ${w * 1.4})`, borderRadius: `calc(var(--u) * ${w * 0.11})`, ...style };
   if (!card) {
     return (
       <div className={`relative shrink-0 overflow-hidden border border-gold-500/70 shadow-[0_2px_6px_rgba(0,0,0,0.6)] ${className}`} style={size} aria-label="Face-down card">
         <svg viewBox="0 0 50 70" className="h-full w-full" preserveAspectRatio="none" aria-hidden>
-          <rect width="50" height="70" fill="#5e0a1c" />
-          <rect x="3" y="3" width="44" height="64" rx="4" fill="none" stroke="#efc35e" strokeWidth="1.2" />
+          <rect width="50" height="70" fill={back.base} />
+          <rect x="3" y="3" width="44" height="64" rx="4" fill="none" stroke={back.trim} strokeWidth="1.2" />
           {Array.from({ length: 7 }, (_, r) =>
             Array.from({ length: 5 }, (_, c) => (
-              <path key={`${r}${c}`} d={`M${7 + c * 9} ${9 + r * 9} l3 -3 l3 3 l-3 3 z`} fill="#8e1a32" />
+              <path key={`${r}${c}`} d={`M${7 + c * 9} ${9 + r * 9} l3 -3 l3 3 l-3 3 z`} fill={back.pattern} />
             )),
           )}
-          <circle cx="25" cy="35" r="9" fill="#5e0a1c" stroke="#efc35e" strokeWidth="1.2" />
-          <path d="M25 29c-2 3-5 4.5-5 7a2.6 2.6 0 0 0 4.4 1.6l-1 3h3.2l-1-3A2.6 2.6 0 0 0 30 36c0-2.5-3-4-5-7z" fill="#efc35e" />
+          <circle cx="25" cy="35" r="9" fill={back.base} stroke={back.trim} strokeWidth="1.2" />
+          <path d="M25 29c-2 3-5 4.5-5 7a2.6 2.6 0 0 0 4.4 1.6l-1 3h3.2l-1-3A2.6 2.6 0 0 0 30 36c0-2.5-3-4-5-7z" fill={back.trim} />
         </svg>
       </div>
     );

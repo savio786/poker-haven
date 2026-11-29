@@ -4,9 +4,10 @@ Browser Texas Hold'em with a weekly play-money tournament. Free to play, no real
 Runs entirely on Cloudflare's free plan: Workers, Durable Objects, D1, static assets.
 
 ```
-packages/engine   Rules engine: pure TypeScript, 72 tests                         (step 2)
-apps/worker       Worker API, table + tournament Durable Objects, 37 tests         (steps 3, 5)
-apps/web          React + Tailwind table, lobby and tournament screens, 7 tests   (steps 4, 5)
+packages/engine   Rules engine: pure TypeScript, 72 tests                                   (step 2)
+apps/worker       Worker API, table + tournament Durable Objects, accounts, rewards,
+                  notifications, admin, fairness checks, 50 tests                            (steps 3, 5, 6)
+apps/web          React + Tailwind: lobby, table, tournaments, profile, leaderboard, admin   (steps 4-6)
 ```
 
 ## Run it locally
@@ -23,9 +24,10 @@ Open http://localhost:8787 in two browser windows (or one normal and one private
 While working on the UI, run `npm run dev:api` in one terminal and `npm run dev:web` in another, then open http://localhost:5173. The UI reloads instantly, and API and socket calls are passed through to the Worker.
 
 ```bash
-npm test                                       # all 116 tests
+npm test                                       # all 129 tests
 npm run smoke -w @poker-haven/worker           # 15 live end-to-end checks against :8787
 node apps/worker/scripts/tournament-sim.mjs http://localhost:8787 50   # 50 bots play a whole tournament (22 checks)
+node apps/worker/scripts/step6-check.mjs http://localhost:8787         # accounts, prizes, emails, admin, flags (41 checks)
 ```
 
 ### Try a tournament locally
@@ -47,9 +49,11 @@ Open http://localhost:8787 and register from the lobby. When it starts, your tab
 cd apps/worker
 npx wrangler login
 npx wrangler d1 create poker-haven         # copy the database_id into wrangler.jsonc
-npm run db:migrate:remote
+npm run db:migrate:remote                  # applies all migrations (0001-0003)
 npx wrangler secret put JWT_SECRET         # paste 64 random hex characters
                                            # (do NOT set DEV_TOOLS in production)
+# then set APP_URL, EMAIL_FROM and ADMIN_EMAILS in wrangler.jsonc "vars" (see the comments there),
+# and add the optional secrets below.
 cd ../.. && npm run deploy                 # builds the UI, deploys Worker + UI together
 npm run smoke -w @poker-haven/worker -- https://poker-haven.<you>.workers.dev
 ```
@@ -96,8 +100,53 @@ To serve it at poker.sedigitaltransformation.com, add a custom domain for the Wo
   - When you're moved, you're switched to the new table automatically.
   - A "You finished 14th" or "Champion!" message when your tournament ends.
 
-## Not yet (step 6)
+## Accounts, rewards, notifications and admin (step 6)
 
-- Prizes (badges, points, cosmetics) and the season leaderboard.
-- The admin panel (create, edit or cancel tournaments; the `cancel` RPC already exists) and reminder emails.
-- Real accounts (email/password, Google) and a chip wallet. Buy-ins are free for now.
+**Accounts.** Email and password (PBKDF2-SHA256, 100k iterations), 18+ confirmation, email verification and password-reset links (single use; only their hash is stored), and a 15-minute lock after 5 wrong passwords. Guests can add an email later and keep their id, results and badges. Google sign-in switches on when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set. Accounts listed in `ADMIN_EMAILS` become admins.
+
+**Prizes and seasons.** When a tournament ends, players get points and badges, awarded exactly once (a cron retries if anything fails):
+
+- **Points:** 5 for taking part, plus 100 × √(players ÷ place) for the top 15% (at least the top 3), so bigger fields are worth more.
+- **Badges:** Champion, Final Table, Top 10%, First Shuffle, Knockout Artist (3+ knockouts) and Saturday Regular (5 events in a season).
+- **Cosmetics:** badges unlock card backs (Midnight Blue, Royal Gold), felts (Emerald, Sapphire) and avatar frames (Gold, Diamond). Card back and felt change your own view; your frame shows to your table.
+- **Seasons:** each season is a calendar quarter, with a leaderboard at `#/leaderboard`.
+
+**Notifications.** In-app notices sit behind a bell in the header. Emails go out through Resend:
+
+- registration opening (opt-in);
+- "starting in about an hour" for players who registered;
+- results for players who scored points or a badge.
+
+Each email goes out once, every email has a signed unsubscribe link, and a daily cap (`EMAIL_DAILY_CAP`, default 90) keeps you inside Resend's free 100 a day. Without `RESEND_API_KEY`, emails are only recorded in the `outbox` table (and at `/api/v1/dev/outbox` locally).
+
+**Admin panel (`#/admin`).** Everything here is written to the audit log:
+
+- an overview;
+- create, edit and cancel tournaments, including a level-by-level blind-structure editor;
+- weekly settings (day, time, time zone, format);
+- re-award prizes;
+- fairness flags with dismiss or ban;
+- player search with ban, unban and make admin;
+- hand lookup with every player's cards and the deck reveal, for disputes;
+- the audit log and recent emails.
+
+**Fairness checks** run every hour (cron `5 * * * *`) and on demand. They flag:
+
+- players who share an IP address and sat at the same table for 3+ hands;
+- chip dumping: repeatedly folding 40%+ of your stack to the same opponent;
+- robot-like timing: 40+ actions with almost no variation in speed.
+
+Flags are hints for a person to review; nothing is banned automatically.
+
+### Optional secrets for production
+
+| What | How |
+| --- | --- |
+| Reminder and result emails | Create a free account at resend.com, verify your domain (e.g. sedigitaltransformation.com), then `npx wrangler secret put RESEND_API_KEY` and set `EMAIL_FROM` |
+| Google sign-in | Google Cloud Console → APIs & Services → Credentials → OAuth client ID (Web). Authorised redirect URI: `https://<your domain>/api/v1/auth/google/callback`. Put the client ID in `GOOGLE_CLIENT_ID`; `npx wrangler secret put GOOGLE_CLIENT_SECRET` |
+| Your admin account | Add your email to `ADMIN_EMAILS`, then sign up or sign in with it |
+
+## Not yet
+
+- A play-chip wallet for ring games: buy-ins are free for now. Tournaments don't need one.
+- Step 7: the deployment plan (Docker, CI/CD, scaling).
