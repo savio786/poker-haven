@@ -4,9 +4,9 @@ Browser Texas Hold'em with a weekly play-money tournament. Free to play, no real
 Runs entirely on Cloudflare's free plan: Workers, Durable Objects, D1, static assets.
 
 ```
-packages/engine   Rules engine: pure TypeScript, 72 tests            (step 2)
-apps/worker       Worker API + one Durable Object per table, 16 tests (step 3)
-apps/web          React + Tailwind table UI, 6 tests                  (step 4)
+packages/engine   Rules engine: pure TypeScript, 72 tests                         (step 2)
+apps/worker       Worker API, table + tournament Durable Objects, 37 tests         (steps 3, 5)
+apps/web          React + Tailwind table, lobby and tournament screens, 7 tests   (steps 4, 5)
 ```
 
 ## Run it locally
@@ -23,8 +23,22 @@ Open http://localhost:8787 in two browser windows (or one normal and one private
 While working on the UI, run `npm run dev:api` in one terminal and `npm run dev:web` in another, then open http://localhost:5173. The UI reloads instantly, and API and socket calls are passed through to the Worker.
 
 ```bash
-npm test                                       # all 94 tests
+npm test                                       # all 116 tests
 npm run smoke -w @poker-haven/worker           # 15 live end-to-end checks against :8787
+node apps/worker/scripts/tournament-sim.mjs http://localhost:8787 50   # 50 bots play a whole tournament (22 checks)
+```
+
+### Try a tournament locally
+
+`DEV_TOOLS=1` in `.dev.vars` turns on a helper that creates a quick test tournament:
+
+```bash
+curl -X POST localhost:8787/api/v1/dev/tournaments -H 'content-type: application/json' \
+  -d '{"name":"Test Cup","startsInSec":120,"levelSec":120}'          # prints {"id":"dev-…"}
+node apps/worker/scripts/bots.mjs dev-… 7                          # 7 bots register and play
+```
+
+Open http://localhost:8787 and register from the lobby. When it starts, your table opens by itself. `POST /api/v1/dev/run-scheduler` creates next Saturday's weekly tournament straight away; in production the cron trigger does this every 15 minutes.
 ```
 
 ## Deploy to Cloudflare (free plan)
@@ -35,6 +49,7 @@ npx wrangler login
 npx wrangler d1 create poker-haven         # copy the database_id into wrangler.jsonc
 npm run db:migrate:remote
 npx wrangler secret put JWT_SECRET         # paste 64 random hex characters
+                                           # (do NOT set DEV_TOOLS in production)
 cd ../.. && npm run deploy                 # builds the UI, deploys Worker + UI together
 npm run smoke -w @poker-haven/worker -- https://poker-haven.<you>.workers.dev
 ```
@@ -61,8 +76,28 @@ To serve it at poker.sedigitaltransformation.com, add a custom domain for the Wo
 - `TableRoom` (`src/room.ts`) holds all the table logic and is tested on its own without Cloudflare.
 - Every finished hand is written to D1 with every action and how long it took.
 
-## Not yet (later steps)
+## The weekly tournament (step 5)
 
+- **Schedule:** a cron trigger every 15 minutes makes sure next Saturday's "Saturday Night Haven" exists, starting at 8 PM America/New_York; daylight saving is handled. Registration opens 7 days before.
+- **The director:** each tournament has its own `TournamentDO`, which runs:
+  - registration, unregistration, and late registration through level 6;
+  - the blind clock: 10-minute levels, a big-blind ante from level 5, a 5-minute break every 6 levels, and each player's time bank topped up every level;
+  - the seat draw over as few tables as possible;
+  - balancing after every hand: the next big blind moves first, only between hands;
+  - breaking tables as players are knocked out, and announcing the final table;
+  - finishing places: two players out in the same hand are ranked by the stack they started it with, and equal stacks tie. Places stay correct when late registration grows the field.
+- **Tournament tables:** these are ordinary `TableDO`s in tournament mode. The director seats everyone, players who sit out still post blinds and fold, and each hand is reported to the director before the next is dealt.
+- **Pure rules:** all of these rules live in `src/director.ts` and are unit-tested.
+- **Results in D1:** `tournaments` (status, level), `tournament_entries` (table, seat, finishing place, who knocked you out and in which hand) and `tables`.
+- **Screens:**
+  - Lobby cards with a countdown and one-tap registration.
+  - A tournament page with the clock, stats, players/standings, blind structure and the list of tables you can watch.
+  - On your table: a bar showing the level, blinds, time left, players left, average stack and your rank.
+  - When you're moved, you're switched to the new table automatically.
+  - A "You finished 14th" or "Champion!" message when your tournament ends.
+
+## Not yet (step 6)
+
+- Prizes (badges, points, cosmetics) and the season leaderboard.
+- The admin panel (create, edit or cancel tournaments; the `cancel` RPC already exists) and reminder emails.
 - Real accounts (email/password, Google) and a chip wallet. Buy-ins are free for now.
-- Tournaments, table balancing and the blind clock (step 5).
-- Leaderboards, admin panel and notifications (step 6).

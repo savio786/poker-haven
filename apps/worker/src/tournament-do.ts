@@ -572,6 +572,10 @@ export class TournamentDO extends DurableObject<Env> {
     const winner = done.filter((e) => e.status === 'winner');
     const out = done.filter((e) => e.status !== 'winner');
     const row = (e: Entry, rank: number) => ({ rank, userId: e.userId, name: e.name, status: e.status, stack: e.status === 'playing' ? e.stack : null, place: e.place });
+    if (s.status === 'registering') {
+      // Before the start: everyone registered, in sign-up order.
+      return Object.values(s.entries).sort((a, b) => a.registeredAt - b.registeredAt).slice(0, limit).map((e, i) => row(e, i + 1));
+    }
     return [...winner.map((e) => row(e, 1)), ...live.map((e, i) => row(e, i + 1)), ...out.map((e) => row(e, e.place!))].slice(0, limit);
   }
 

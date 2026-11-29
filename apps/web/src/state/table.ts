@@ -80,6 +80,14 @@ export interface TableInfo {
   minBuyIn: number;
   maxBuyIn: number;
   handsUntilBomb: number | null;
+  mode: 'ring' | 'tournament';
+  tournamentId: string | null;
+  tableNo: number | null;
+  level: number | null;
+  /** Tournament: hands paused (start, break, tournament over). */
+  hold: boolean;
+  holdReason: string | null;
+  closed: boolean;
 }
 
 export interface TableState {
@@ -173,7 +181,7 @@ export function reduce(s: TableState, m: ServerMsg, clientNow: number): TableSta
     case 'seat_update': {
       const seats = { ...s.seats };
       let mySeat = s.mySeat;
-      if (m.status === 'left' || m.status === 'busted') {
+      if (m.status === 'left' || m.status === 'busted' || m.status === 'moved') {
         delete seats[m.seat];
         if (m.userId === s.me?.userId) mySeat = null;
       } else {
@@ -340,6 +348,18 @@ export function reduce(s: TableState, m: ServerMsg, clientNow: number): TableSta
       return { ...next, history: addHistory(next, m.handId, `${nameOf(s, m.seat)} shows ${(m.cards as Card[]).map(cardText).join(' ')}`) };
     }
 
+    case 'level':
+      if (!s.table) return s;
+      return { ...s, table: { ...s.table, level: m.level, blinds: m.blinds } };
+
+    case 'hold':
+      if (!s.table) return s;
+      return { ...s, table: { ...s.table, hold: m.hold, holdReason: m.hold ? m.reason : null } };
+
+    case 'table_closed':
+      if (!s.table) return s;
+      return { ...s, table: { ...s.table, closed: true, hold: true } };
+
     case 'ack':
       return m.ok ? s : { ...s, notice: notice(ackText(m.code, m.message), 'error') };
 
@@ -433,6 +453,13 @@ function fromSnapshot(s: TableState, m: ServerMsg, clientNow: number): TableStat
       minBuyIn: m.table.minBuyIn,
       maxBuyIn: m.table.maxBuyIn,
       handsUntilBomb: m.table.handsUntilBomb,
+      mode: m.table.mode ?? 'ring',
+      tournamentId: m.table.tournamentId ?? null,
+      tableNo: m.table.tableNo ?? null,
+      level: m.table.level ?? null,
+      hold: !!m.table.hold,
+      holdReason: null,
+      closed: !!m.table.closed,
     },
     seats,
     hand,

@@ -2,6 +2,87 @@ import { useEffect, useState } from 'react';
 import { api, saveSession, type LobbyTable, type Session } from '../lib/api';
 import { chips } from '../state/table';
 import { Backdrop, ChipStack, Logo } from '../components/art';
+import { countdown, useClock } from './TournamentScreen';
+
+interface TournamentRow {
+  id: string;
+  name: string;
+  status: 'scheduled' | 'registering' | 'late_reg' | 'running' | 'finished' | 'cancelled';
+  starts_at: number;
+  reg_opens_at: number;
+  starting_stack: number;
+  max_players: number;
+  entrants: number;
+  my_status: string | null;
+}
+
+function TournamentList({ session }: { session: Session | null }) {
+  const [rows, setRows] = useState<TournamentRow[] | null>(null);
+  const [skew, setSkew] = useState(0);
+  const [busy, setBusy] = useState<string | null>(null);
+  const now = useClock() + skew;
+  const load = () =>
+    api<{ tournaments: TournamentRow[]; now: number }>('/tournaments', { token: session?.token })
+      .then((r) => {
+        setRows(r.tournaments);
+        setSkew(r.now - Date.now());
+      })
+      .catch(() => setRows([]));
+  useEffect(() => {
+    void load();
+    const id = setInterval(load, 20_000);
+    return () => clearInterval(id);
+  }, [session?.token]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function register(id: string) {
+    if (!session) return;
+    setBusy(id);
+    try {
+      await api(`/tournaments/${id}/register`, { token: session.token, body: {} });
+    } catch {
+      /* the details page shows the reason */
+    }
+    await load();
+    setBusy(null);
+  }
+
+  if (!rows) return null;
+  return (
+    <section className="fade-up w-full">
+      <h2 className="mb-3 font-display text-3xl text-gold-300">Tournaments</h2>
+      {rows.length === 0 && <p className="rounded-2xl border border-white/10 bg-black/30 p-5 text-cream/75">The next weekly tournament appears here a week before it starts (Saturdays, 8 PM Eastern).</p>}
+      <div className="grid gap-4 md:grid-cols-2">
+        {rows.map((t) => {
+          const running = t.status === 'running' || t.status === 'late_reg';
+          const mine = t.my_status && t.my_status !== 'unregistered';
+          return (
+            <div key={t.id} className="relative overflow-hidden rounded-2xl border border-gold-500/50 bg-gradient-to-br from-[#5a0f26] via-[#3a0812] to-[#1c040b] p-5 shadow-xl">
+              <div className="absolute -right-6 -top-6 opacity-80"><ChipStack amount={100_000} size={3} /></div>
+              <span className={`inline-block rounded-full px-2.5 py-0.5 font-display text-sm tracking-wider text-white ${running ? 'bg-magenta' : t.status === 'registering' ? 'bg-[#1f7d45]' : 'bg-black/60'}`}>
+                {t.status === 'late_reg' ? 'Running · late reg open' : t.status === 'registering' ? 'Registering' : t.status[0]!.toUpperCase() + t.status.slice(1)}
+              </span>
+              <h3 className="mt-2 pr-16 font-display text-3xl leading-none text-cream">{t.name}</h3>
+              <p className="mt-1 text-sm text-cream/70">
+                {new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(t.starts_at)}
+                {' · '}Free · {chips(t.starting_stack)} chips · {t.entrants}/{t.max_players} players
+              </p>
+              {t.status === 'registering' && (
+                <p className="mt-3 font-display text-2xl text-gold-300">Starts in {countdown(t.starts_at - now)}</p>
+              )}
+              <div className="mt-4 flex flex-wrap gap-2">
+                {session && t.status === 'registering' && !mine && (
+                  <button type="button" disabled={busy === t.id || now < t.reg_opens_at} className="btn btn-gold px-5 py-2 text-xl" onClick={() => register(t.id)}>Register free</button>
+                )}
+                {mine && t.status === 'registering' && <span className="rounded-xl bg-[#1f7d45]/80 px-3 py-2 font-semibold text-white">✓ Registered</span>}
+                <a href={`#/t/${t.id}`} className="btn btn-dark px-5 py-2 text-xl">{running && mine ? 'Go to my table' : running ? 'Watch / late register' : 'Details'}</a>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 
 export function Lobby({ session, setSession, onJoin }: { session: Session | null; setSession: (s: Session | null) => void; onJoin: (tableId: string) => void }) {
   const [tables, setTables] = useState<LobbyTable[]>([]);
@@ -100,12 +181,9 @@ export function Lobby({ session, setSession, onJoin }: { session: Session | null
                 </button>
               ))}
             </div>
-            <div className="mt-8 rounded-2xl border border-white/10 bg-black/30 p-5 text-cream/80">
-              <h3 className="font-display text-2xl text-gold-300">Weekly tournament</h3>
-              <p>Every Saturday at 8 PM ET. Free entry, 10,000-chip stacks, badges and leaderboard points for the winners. Registration opens in a later update.</p>
-            </div>
           </section>
         )}
+        <TournamentList session={session} />
       </main>
     </div>
   );

@@ -43,7 +43,11 @@ export function TableStage({
   const winners = hand?.result?.pots.flatMap((p) => p.winners.map((w) => ({ ...w, handName: p.handName }))) ?? [];
 
   let message = '';
-  if (hand?.result && winners[0]) {
+  const liveHand = hand && !hand.result;
+  if (table.closed) message = table.mode === 'tournament' ? 'This table has closed' : 'Table closed';
+  else if (table.hold && !liveHand) {
+    message = table.holdReason === 'break' ? 'Break: play resumes soon' : table.holdReason === 'tournament over' ? 'Tournament over' : 'Waiting for the tournament to start';
+  } else if (hand?.result && winners[0]) {
     const w = winners[0];
     message = `${seats[w.seat]?.name ?? `Seat ${w.seat}`} wins ${chips(w.amount)}${w.handName ? ` with ${w.handName}` : ''}`;
   } else if (hand?.bombPot) message = 'Bomb pot!';
@@ -160,7 +164,7 @@ export function TableStage({
         const pt = seatPoint(L, seatNo, anchor, n);
         const style = { left: `${pt.x}%`, top: `${pt.y}%` };
         const s = seats[seatNo];
-        if (!s) return <EmptySeat key={seatNo} seatNo={seatNo} style={style} canSit={mySeat === null} onSit={() => onSit(seatNo)} />;
+        if (!s) return <EmptySeat key={seatNo} seatNo={seatNo} style={style} canSit={mySeat === null && table.mode !== 'tournament'} onSit={() => onSit(seatNo)} />;
         const player = hand?.players[seatNo] ?? null;
         const order = dealOrder.indexOf(seatNo);
         const dx = ((dealerX - pt.x) / 100) * width;

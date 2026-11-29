@@ -35,7 +35,21 @@ function useStageSize() {
   return { ref, L, width };
 }
 
-export function TableScreen({ tableId, session, onExit }: { tableId: string; session: Session; onExit: () => void }) {
+export function TableScreen({
+  tableId,
+  session,
+  onExit,
+  banner = null,
+  notice = null,
+}: {
+  tableId: string;
+  session: Session;
+  onExit: () => void;
+  /** Extra bar under the header (the tournament clock on tournament tables). */
+  banner?: React.ReactNode;
+  /** A one-off message to show, e.g. "You moved to table 4". */
+  notice?: { key: number; text: string } | null;
+}) {
   const t = useTable(tableId, session);
   const { state, connection } = t;
   const now = useNow(!!state.turn);
@@ -56,6 +70,11 @@ export function TableScreen({ tableId, session, onExit }: { tableId: string; ses
   useEffect(() => setPreFold(false), [state.hand?.handId]);
 
   const me = state.mySeat !== null ? state.seats[state.mySeat] : null;
+  const isTournament = state.table?.mode === 'tournament';
+  const [moveToast, setMoveToast] = useState<{ id: number; text: string; tone: 'info' } | null>(null);
+  useEffect(() => {
+    if (notice) setMoveToast({ id: notice.key, text: notice.text, tone: 'info' });
+  }, [notice?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const myPlayer = state.mySeat !== null ? state.hand?.players[state.mySeat] : undefined;
   const canShow = !!state.hand?.result && !state.hand.result.showdown && !!myPlayer && !myPlayer.handName && !state.hand.players[state.mySeat!]?.best5 && !!myPlayer.cards;
 
@@ -95,11 +114,12 @@ export function TableScreen({ tableId, session, onExit }: { tableId: string; ses
             <button type="button" className="btn btn-dark hidden h-10 px-3 text-lg sm:block" onClick={me.sittingOut ? t.sitIn : t.sitOut}>
               {me.sittingOut ? 'Sit in' : 'Sit out'}
             </button>
-            <button type="button" className="btn btn-dark h-10 px-3 text-lg" onClick={t.leave}>Leave</button>
+            {!isTournament && <button type="button" className="btn btn-dark h-10 px-3 text-lg" onClick={t.leave}>Leave</button>}
           </>
         )}
       </header>
 
+      {banner}
       {connection === 'reconnecting' && (
         <div className="relative z-30 bg-amber-500 py-1 text-center text-sm font-semibold text-black">Connection lost. Reconnecting…</div>
       )}
@@ -133,6 +153,7 @@ export function TableScreen({ tableId, session, onExit }: { tableId: string; ses
         />
       )}
       <Toast notice={state.notice} />
+      <Toast notice={moveToast} />
     </div>
   );
 }

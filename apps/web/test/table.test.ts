@@ -92,6 +92,18 @@ describe('table reducer', () => {
     expect(s.mySeat).toBeNull();
   });
 
+  it('follows tournament levels, holds and moves', () => {
+    let s = run(welcome, { t: 'level', seq: 11, level: 4, blinds: { smallBlind: 150, bigBlind: 300, ante: 0 } });
+    expect(s.table!.blinds.bigBlind).toBe(300);
+    expect(s.table!.level).toBe(4);
+    s = reduce(s, { t: 'hold', seq: 12, hold: true, reason: 'break' }, 0);
+    expect(s.table).toMatchObject({ hold: true, holdReason: 'break' });
+    s = reduce(s, { t: 'seat_update', seq: 13, seat: 2, userId: 'u2', name: 'Ben', status: 'moved', stack: 5000 }, 0);
+    expect(s.seats[2]).toBeUndefined();
+    s = reduce(s, { t: 'table_closed', seq: 14 }, 0);
+    expect(s.table!.closed).toBe(true);
+  });
+
   it('turns rejected actions into a readable notice', () => {
     const s = run(welcome, { t: 'ack', ok: false, code: 'NOT_YOUR_TURN', actionId: 'x' });
     expect(s.notice).toMatchObject({ tone: 'error', text: "It's not your turn." });

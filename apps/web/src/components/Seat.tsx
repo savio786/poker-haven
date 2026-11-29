@@ -48,7 +48,9 @@ export function Seat({ seat, player, isMe, turn, now, style, deal, portrait, han
     <div
       className={`absolute flex ${isMe ? '' : 'left-1/2 -translate-x-1/2'}`}
       style={
-        isMe
+        isMe && portrait
+          ? { left: '50%', transform: 'translateX(-50%)', bottom: 'calc(var(--u) * 8.2)', gap: 'calc(var(--u) * 0.4)' }
+          : isMe
           ? { left: 'calc(50% + var(--u) * 2.6)', bottom: 'calc(var(--u) * 3.2)', gap: 'calc(var(--u) * 0.4)' }
           : { bottom: 'calc(var(--u) * 5.2)', gap: 'calc(var(--u) * -0.6)' }
       }
