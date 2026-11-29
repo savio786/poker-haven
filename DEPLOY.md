@@ -49,7 +49,7 @@ In the repo, go to **Settings → Secrets and variables → Actions → New repo
 |---|---|---|
 | `CLOUDFLARE_API_TOKEN` | The token from step 2 | **Yes** |
 | `CLOUDFLARE_ACCOUNT_ID` | The ID from step 3 | **Yes** |
-| `JWT_SECRET` | A long random string. Run `openssl rand -base64 48` and paste the output. At least 32 characters. | **Yes** (first deploy) |
+| `JWT_SECRET` | A long random string (at least 32 characters). If you skip it, the app makes its own on first start and keeps it in the database. | Optional |
 | `ADMIN_EMAILS` | Your email address. Separate several with commas. Accounts that sign up with these addresses become admins. | Recommended |
 | `RESEND_API_KEY` | A key from https://resend.com, which has a free tier of 3,000 emails a month. Without it, emails are only logged. | Optional |
 | `EMAIL_FROM` | For example, `Poker Haven <play@sedigitaltransformation.com>`. The domain must be verified in Resend. | With Resend |

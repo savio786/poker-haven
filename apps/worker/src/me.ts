@@ -1,3 +1,4 @@
+import { jwtSecret } from './secret.js';
 import { verifyToken } from './auth.js';
 import type { Env } from './env.js';
 import { requireUser, type AppHono } from './http.js';
@@ -159,7 +160,7 @@ export function registerMeRoutes(app: AppHono) {
   /* ---------- unsubscribe (link in every email) ---------- */
 
   app.get('/api/v1/unsubscribe', async (c) => {
-    const claims = await verifyToken(c.req.query('token') ?? '', c.env.JWT_SECRET, 'unsub');
+    const claims = await verifyToken(c.req.query('token') ?? '', (await jwtSecret(c.env)), 'unsub');
     const page = (msg: string) =>
       c.html(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Poker Haven</title>
 <body style="margin:0;background:#14040a;color:#fbf1dc;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh">

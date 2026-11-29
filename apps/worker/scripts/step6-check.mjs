@@ -38,7 +38,10 @@ async function player(token, tid) {
       if (m.t === 'hole_cards') seat = m.seat;
       if (m.t === 'action_request' && m.seat === seat && m.legal && me === ws) {
         const l = m.legal;
-        const kind = Math.random() < 0.12 ? 'all_in' : l.canCheck ? 'check' : 'call';
+        // Mostly passive, and usually fold to a big bet, so the tournament lasts long enough
+        // for players on one network to share several hands (the same-IP check needs 3).
+        const big = !l.canCheck && l.callAmount > l.maxTo / 3;
+        const kind = Math.random() < 0.1 ? 'all_in' : l.canCheck ? 'check' : big && Math.random() < 0.8 ? 'fold' : 'call';
         setTimeout(() => ws.send(JSON.stringify({ t: 'action', actionId: crypto.randomUUID(), handId: m.handId, kind })), 30 + Math.random() * 40);
       }
     };

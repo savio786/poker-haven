@@ -1,3 +1,4 @@
+import { jwtSecret } from './secret.js';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { signToken, verifyToken } from './auth.js';
@@ -51,7 +52,8 @@ app.get('/api/v1/health', async (c) => {
   const body = {
     ok: db && migrated,
     database: db ? (migrated ? 'ok' : 'not migrated') : 'unreachable',
-    jwtSecret: !!c.env.JWT_SECRET && c.env.JWT_SECRET.length >= 32,
+    jwtSecret: db && migrated ? (await jwtSecret(c.env)).length >= 32 : false,
+    jwtSource: c.env.JWT_SECRET && c.env.JWT_SECRET.length >= 32 ? 'secret' : 'generated',
     email: c.env.RESEND_API_KEY ? 'on' : 'off',
     googleSignIn: !!(c.env.GOOGLE_CLIENT_ID && c.env.GOOGLE_CLIENT_SECRET),
     version: c.env.CF_VERSION?.id ?? 'local',
@@ -121,7 +123,7 @@ app.post('/api/v1/ws-ticket', async (c) => {
     if (!TOURNAMENT_ID.test(body.tournamentId)) return c.json({ error: 'unknown tournament' }, 404);
     const ticket = await signToken(
       { sub: u.id, name: u.name, typ: 'tws', tableId: body.tournamentId, nonce: crypto.randomUUID(), exp: nowSec() + TICKET_SECONDS },
-      c.env.JWT_SECRET,
+      (await jwtSecret(c.env)),
     );
     return c.json({ ticket, expiresIn: TICKET_SECONDS });
   }
@@ -130,7 +132,7 @@ app.post('/api/v1/ws-ticket', async (c) => {
   await recordIp(c, u.id);
   const ticket = await signToken(
     { sub: u.id, name: u.name, typ: 'ws', tableId, nonce: crypto.randomUUID(), exp: nowSec() + TICKET_SECONDS },
-    c.env.JWT_SECRET,
+    (await jwtSecret(c.env)),
   );
   return c.json({ ticket, expiresIn: TICKET_SECONDS });
 });
@@ -139,7 +141,7 @@ app.get('/api/v1/tables/:tableId/ws', async (c) => {
   const tableId = c.req.param('tableId');
   if (!isTableId(tableId)) return c.json({ error: 'unknown table' }, 404);
   if (c.req.header('Upgrade') !== 'websocket') return c.json({ error: 'expected a websocket upgrade' }, 426);
-  const claims = await verifyToken(c.req.query('ticket') ?? '', c.env.JWT_SECRET, 'ws');
+  const claims = await verifyToken(c.req.query('ticket') ?? '', (await jwtSecret(c.env)), 'ws');
   if (!claims || claims.tableId !== tableId || !claims.nonce) return c.json({ error: 'bad or expired ticket' }, 401);
 
   const headers = new Headers(c.req.raw.headers);
@@ -242,7 +244,7 @@ app.delete('/api/v1/tournaments/:id/register', async (c) => {
 app.get('/api/v1/tournaments/:id/ws', async (c) => {
   const id = c.req.param('id');
   if (c.req.header('Upgrade') !== 'websocket') return c.json({ error: 'expected a websocket upgrade' }, 426);
-  const claims = await verifyToken(c.req.query('ticket') ?? '', c.env.JWT_SECRET, 'tws');
+  const claims = await verifyToken(c.req.query('ticket') ?? '', (await jwtSecret(c.env)), 'tws');
   if (!claims || claims.tableId !== id) return c.json({ error: 'bad or expired ticket' }, 401);
   const headers = new Headers(c.req.raw.headers);
   headers.set('x-user-id', claims.sub);

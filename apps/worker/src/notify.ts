@@ -1,3 +1,4 @@
+import { jwtSecret } from './secret.js';
 import { signToken } from './auth.js';
 import { layout, sendEmail } from './email.js';
 import type { Env } from './env.js';
@@ -31,7 +32,7 @@ export const ordinal = (n: number) => {
 };
 
 export async function unsubscribeUrl(env: Env, userId: string): Promise<string> {
-  const token = await signToken({ sub: userId, name: '', typ: 'unsub', exp: Math.floor(Date.now() / 1000) + 365 * 86_400 }, env.JWT_SECRET);
+  const token = await signToken({ sub: userId, name: '', typ: 'unsub', exp: Math.floor(Date.now() / 1000) + 365 * 86_400 }, (await jwtSecret(env)));
   return `${appUrl(null, env)}/api/v1/unsubscribe?token=${encodeURIComponent(token)}`;
 }
 

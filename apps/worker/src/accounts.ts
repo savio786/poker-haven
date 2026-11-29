@@ -1,3 +1,4 @@
+import { jwtSecret } from './secret.js';
 import { signToken, verifyToken } from './auth.js';
 import { layout, sendEmail } from './email.js';
 import type { Env } from './env.js';
@@ -192,7 +193,7 @@ export function registerAccountRoutes(app: AppHono) {
   app.get('/api/v1/auth/google', async (c) => {
     if (!c.env.GOOGLE_CLIENT_ID) return c.json({ error: 'Google sign-in is not set up' }, 404);
     const nonce = randomToken();
-    const state = await signToken({ sub: nonce, name: '', typ: 'oauth', exp: nowSec() + 600 }, c.env.JWT_SECRET);
+    const state = await signToken({ sub: nonce, name: '', typ: 'oauth', exp: nowSec() + 600 }, (await jwtSecret(c.env)));
     const secure = new URL(c.req.url).protocol === 'https:' ? '; Secure' : '';
     c.header('Set-Cookie', `ph_oauth=${state}; HttpOnly; Path=/api/v1/auth/google; SameSite=Lax; Max-Age=600${secure}`);
     const q = new URLSearchParams({ client_id: c.env.GOOGLE_CLIENT_ID, redirect_uri: redirectUri(c), response_type: 'code', scope: 'openid email profile', state: nonce, prompt: 'select_account' });
@@ -202,7 +203,7 @@ export function registerAccountRoutes(app: AppHono) {
   app.get('/api/v1/auth/google/callback', async (c) => {
     const fail = (why: string) => c.redirect(`${appUrl(c, c.env)}/#/signin?error=${encodeURIComponent(why)}`);
     const cookie = getCookie(c.req.header('Cookie'), 'ph_oauth');
-    const state = cookie ? await verifyToken(cookie, c.env.JWT_SECRET, 'oauth') : null;
+    const state = cookie ? await verifyToken(cookie, (await jwtSecret(c.env)), 'oauth') : null;
     if (!state || state.sub !== c.req.query('state')) return fail('Sign-in expired. Please try again.');
     const code = c.req.query('code');
     if (!code || !c.env.GOOGLE_CLIENT_ID || !c.env.GOOGLE_CLIENT_SECRET) return fail('Google sign-in was cancelled.');

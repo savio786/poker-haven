@@ -1,3 +1,4 @@
+import { jwtSecret } from './secret.js';
 import type { Context, Hono } from 'hono';
 import { hashIp, signToken, verifyToken, type TokenClaims } from './auth.js';
 import type { Env } from './env.js';
@@ -33,7 +34,7 @@ function bearer(c: Ctx): string | undefined {
  */
 export async function requireUser(c: Ctx): Promise<SessionUser | Response> {
   const token = bearer(c);
-  const claims = token ? await verifyToken(token, c.env.JWT_SECRET, 'session') : null;
+  const claims = token ? await verifyToken(token, (await jwtSecret(c.env)), 'session') : null;
   if (!claims) return c.json({ error: 'unauthorized' }, 401);
   const row = await c.env.DB.prepare(
     `SELECT id, display_name, role, is_guest, email, email_verified, banned_at, ban_reason FROM users WHERE id = ?1`,
@@ -64,7 +65,7 @@ export async function requireAdmin(c: Ctx): Promise<SessionUser | Response> {
 
 /** Signs a 7-day session, sets it as an httpOnly cookie, and returns it for the app to keep. */
 export async function issueSession(c: Ctx, user: { id: string; name: string }): Promise<string> {
-  const token = await signToken({ sub: user.id, name: user.name, typ: 'session', exp: nowSec() + SESSION_DAYS * 86_400 }, c.env.JWT_SECRET);
+  const token = await signToken({ sub: user.id, name: user.name, typ: 'session', exp: nowSec() + SESSION_DAYS * 86_400 }, (await jwtSecret(c.env)));
   const secure = new URL(c.req.url).protocol === 'https:' ? '; Secure' : '';
   c.header('Set-Cookie', `ph_session=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${SESSION_DAYS * 86_400}${secure}`, { append: true });
   return token;
@@ -83,7 +84,7 @@ export function clientIp(c: Ctx): string | null {
 export async function recordIp(c: Ctx, userId: string): Promise<void> {
   const ip = clientIp(c);
   if (!ip) return;
-  const h = await hashIp(ip, c.env.JWT_SECRET);
+  const h = await hashIp(ip, (await jwtSecret(c.env)));
   await c.env.DB.prepare(
     `INSERT INTO user_ips (user_id, ip_hash, first_seen, last_seen) VALUES (?1, ?2, ?3, ?3)
      ON CONFLICT(user_id, ip_hash) DO UPDATE SET last_seen = excluded.last_seen`,

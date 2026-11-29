@@ -32,10 +32,7 @@ If it lasts more than about 15 minutes, set a notice on the main site. Games in 
 
 ## The health check says `"jwtSecret": false`
 
-The `JWT_SECRET` secret is missing or shorter than 32 characters. To fix it:
-
-1. Add it in GitHub (see DEPLOY.md, step 4).
-2. Run **Actions → Deploy → Run workflow**.
+The sign-in key couldn't be read. With no `JWT_SECRET` set, the app makes its own and keeps it in the database (`"jwtSource": "generated"`), so this almost always means the database is unreachable too. See the entry above.
 
 ## Restore the database
 
@@ -102,7 +99,7 @@ The limits reset at 00:00 UTC. For a fix that lasts, see SCALING.md. The usual a
 
 - **Cloudflare API token:** create a new token (DEPLOY.md, step 2), update `CLOUDFLARE_API_TOKEN` in GitHub, and then delete the old token in Cloudflare.
 - **Resend or Google:** update the value in GitHub and run **Actions → Deploy → Run workflow**.
-- **`JWT_SECRET`:** changing it signs everyone out and breaks unsubscribe links in emails already sent. Do it only if the secret leaked. Update it in GitHub and redeploy.
+- **The sign-in key:** changing it signs everyone out and breaks unsubscribe links in emails already sent. Do it only if it leaked. If you set `JWT_SECRET` in GitHub, change it there and redeploy. If the app generated its own, delete the `jwt_secret` row from the `settings` table (`npx wrangler d1 execute poker-haven --remote --command "DELETE FROM settings WHERE key = 'jwt_secret'"`); a new one is made on the next request.
 
 ## Things that must never happen in production
 
