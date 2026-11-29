@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
-import { deckCommitment, randomSalt, shuffledDeck } from '@poker-haven/engine';
+import { deckCommitment, randomSalt, shuffledDeck, type BlindConfig } from '@poker-haven/engine';
 import { writeHands } from './hand-writer.js';
-import { newRoomState, TableRoom, type Effects, type RoomState, type User } from './room.js';
+import { newRoomState, TableRoom, type Effects, type HandReport, type RoomState, type TableConfig, type User } from './room.js';
 import { TABLES } from './tables.js';
 import type { Env } from './env.js';
 
@@ -12,9 +12,12 @@ interface Attachment extends User {
   connectedAt: number;
 }
 
+type SeatIn = { userId: string; name: string; seat: number; stack: number; bankMs: number };
+
 /**
- * One Durable Object per table. It owns the sockets (hibernation API, so idle
- * tables cost nothing), the table clock (one alarm), and the saved state.
+ * One Durable Object per table (ring game or tournament). It owns the sockets
+ * (hibernation API, so idle tables cost nothing), the table clock (one alarm), and the saved state.
+ * Tournament tables are created and controlled by their TournamentDO over RPC.
  */
 export class TableDO extends DurableObject<Env> {
   private room: TableRoom | null = null;
@@ -26,23 +29,28 @@ export class TableDO extends DurableObject<Env> {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
 
-  private async load(tableId: string): Promise<TableRoom> {
-    if (this.room) return this.room;
-    const config = TABLES[tableId];
-    if (!config) throw new Error(`unknown table ${tableId}`);
-    const saved = await this.ctx.storage.get<RoomState>('room');
-    const state = saved ?? newRoomState(config);
-    state.config = config; // pick up config changes on deploy
-    if (!saved) await this.ctx.storage.put('tableId', tableId);
+  private makeRoom(state: RoomState): TableRoom {
     this.room = new TableRoom(state, { deck: () => shuffledDeck(), salt: randomSalt, commit: deckCommitment });
     return this.room;
   }
 
-  private async roomFromStorage(): Promise<TableRoom> {
-    const tableId = await this.ctx.storage.get<string>('tableId');
-    if (!tableId) throw new Error('table not initialised');
-    return this.load(tableId);
+  /** Ring tables come from the TABLES list; tournament tables from what initTournamentTable saved. */
+  private async load(tableId?: string): Promise<TableRoom> {
+    if (this.room) return this.room;
+    const saved = await this.ctx.storage.get<RoomState>('room');
+    if (saved) {
+      const fixed = TABLES[saved.config.tableId];
+      if (fixed) saved.config = fixed; // pick up ring-table config changes on deploy
+      return this.makeRoom(saved);
+    }
+    const id = tableId ?? (await this.ctx.storage.get<string>('tableId'));
+    const config = id ? TABLES[id] : undefined;
+    if (!config) throw new Error(`unknown table ${id}`);
+    await this.ctx.storage.put('tableId', config.tableId);
+    return this.makeRoom(newRoomState(config));
   }
+
+  /* ---------- sockets ---------- */
 
   /** The Worker has already checked the ticket; this receives the user in headers. */
   override async fetch(req: Request): Promise<Response> {
@@ -51,7 +59,12 @@ export class TableDO extends DurableObject<Env> {
     const user: User = { id: req.headers.get('x-user-id')!, name: req.headers.get('x-user-name')! };
     const nonce = req.headers.get('x-ticket-nonce')!;
     const exp = Number(req.headers.get('x-ticket-exp'));
-    const room = await this.load(tableId);
+    let room: TableRoom;
+    try {
+      room = await this.load(tableId);
+    } catch {
+      return new Response('no such table', { status: 404 });
+    }
 
     // Tickets are single-use: remember each nonce until it would have expired anyway.
     const used = (await this.ctx.storage.get<Record<string, number>>('nonces')) ?? {};
@@ -86,7 +99,7 @@ export class TableDO extends DurableObject<Env> {
       ws.send(JSON.stringify({ t: 'error', code: 'bad_json', message: 'messages must be JSON' }));
       return;
     }
-    const room = await this.roomFromStorage();
+    const room = await this.load();
     await this.apply(await room.message(user, msg, Date.now()));
   }
 
@@ -99,7 +112,7 @@ export class TableDO extends DurableObject<Env> {
     }
     const stillOpen = this.ctx.getWebSockets(user.id).some((s) => s !== ws && s.readyState === WebSocket.OPEN);
     if (stillOpen) return;
-    const room = await this.roomFromStorage();
+    const room = await this.load();
     await this.apply(room.disconnect(user, Date.now()));
   }
 
@@ -108,7 +121,7 @@ export class TableDO extends DurableObject<Env> {
   }
 
   override async alarm(): Promise<void> {
-    const room = await this.roomFromStorage();
+    const room = await this.load();
     await this.apply(await room.alarm(Date.now()));
   }
 
@@ -122,6 +135,79 @@ export class TableDO extends DurableObject<Env> {
     r.count += 1;
     return r.count <= RATE_LIMIT_PER_SEC;
   }
+
+  /* ---------- tournament director RPC ---------- */
+
+  async initTournamentTable(config: TableConfig): Promise<void> {
+    if (this.room || (await this.ctx.storage.get('room'))) return;
+    await this.ctx.storage.put('tableId', config.tableId);
+    const room = this.makeRoom(newRoomState(config));
+    await this.ctx.storage.put('room', room.state);
+  }
+
+  async seatPlayers(players: SeatIn[]): Promise<void> {
+    const room = await this.load();
+    const effects = room.seatPlayers(players, Date.now());
+    this.markConnected(room, players.map((p) => p.userId));
+    await this.apply(effects);
+  }
+
+  async removePlayers(userIds: string[]): Promise<{ userId: string; stack: number; bankMs: number }[]> {
+    const room = await this.load();
+    const { removed, effects } = room.removePlayers(userIds, Date.now());
+    await this.apply(effects);
+    return removed;
+  }
+
+  async setLevel(level: number, blinds: BlindConfig, topUpBanks: boolean): Promise<void> {
+    const room = await this.load();
+    await this.apply(room.setLevel(level, blinds, topUpBanks, Date.now()));
+  }
+
+  async setHold(hold: boolean, reason: string): Promise<void> {
+    const room = await this.load();
+    await this.apply(room.setHold(hold, reason, Date.now()));
+  }
+
+  async close(): Promise<void> {
+    const room = await this.load();
+    await this.apply(room.close(Date.now()));
+  }
+
+  async status() {
+    return (await this.load()).status();
+  }
+
+  /** Players already watching this table (e.g. waiting for a move) show as connected when seated. */
+  private markConnected(room: TableRoom, userIds: string[]) {
+    for (const id of userIds) {
+      if (this.ctx.getWebSockets(id).length === 0) continue;
+      const seat = Object.values(room.state.seats).find((x) => x.userId === id);
+      if (seat) seat.connected = true;
+    }
+  }
+
+  /** After a tournament hand: tell the director, then do what it says. */
+  private async reportToDirector(report: HandReport) {
+    const room = this.room!;
+    const tid = room.state.config.tournamentId!;
+    try {
+      const reply = await this.env.TOURNAMENT.get(this.env.TOURNAMENT.idFromName(tid)).reportHand(report);
+      const now = Date.now();
+      if (reply.removeUserIds.length) await this.apply(room.removePlayers(reply.removeUserIds, now).effects);
+      if (reply.seatHere.length) {
+        const e = room.seatPlayers(reply.seatHere, now);
+        this.markConnected(room, reply.seatHere.map((p) => p.userId));
+        await this.apply(e);
+      }
+      await this.apply(room.directorDone(Date.now(), { hold: reply.hold, close: reply.close }));
+    } catch (e) {
+      console.error('director report failed; carrying on', e);
+      await this.apply(room.directorDone(Date.now()));
+    }
+  }
+
+  /* ---------- effects ---------- */
 
   /** Save first, then send: a crash between the two never loses an action players saw. */
   private async apply(effects: Effects): Promise<void> {
@@ -143,15 +229,17 @@ export class TableDO extends DurableObject<Env> {
     if (effects.alarmAt === null) await this.ctx.storage.deleteAlarm();
     else await this.ctx.storage.setAlarm(effects.alarmAt);
 
+    // Hand history first, so the director's knockout records can point at the hand.
     if (room.state.pendingRecords.length > 0) {
       try {
         await writeHands(this.env.DB, room.state.config, room.state.pendingRecords);
         room.state.pendingRecords = [];
         await this.ctx.storage.put('room', room.state);
       } catch (e) {
-        // Kept in storage and retried after the next event.
         console.error('hand history write failed', e);
       }
     }
+
+    if (effects.report) await this.reportToDirector(effects.report);
   }
 }

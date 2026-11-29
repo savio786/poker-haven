@@ -6,10 +6,11 @@ export async function writeHands(db: D1Database, table: TableConfig, records: Ha
   const stmts: D1PreparedStatement[] = [
     db
       .prepare(
-        `INSERT OR IGNORE INTO tables (id, kind, table_no, seats, small_blind, big_blind, status, created_at)
-         VALUES (?1, 'ring', NULL, ?2, ?3, ?4, 'running', ?5)`,
+        `INSERT OR IGNORE INTO tables (id, kind, tournament_id, table_no, seats, small_blind, big_blind, status, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'running', ?8)`,
       )
-      .bind(table.tableId, table.maxSeats, table.blinds.smallBlind, table.blinds.bigBlind, Date.now()),
+      .bind(table.tableId, table.mode === 'tournament' ? 'tournament' : 'ring', table.tournamentId ?? null, table.tableNo ?? null,
+        table.maxSeats, table.blinds.smallBlind, table.blinds.bigBlind, Date.now()),
   ];
   for (const r of records) {
     stmts.push(
@@ -17,10 +18,10 @@ export async function writeHands(db: D1Database, table: TableConfig, records: Ha
         .prepare(
           `INSERT OR IGNORE INTO hands (id, table_id, tournament_id, hand_no, level, button_seat, small_blind, big_blind, ante,
              deck_commitment, deck_reveal, board, pots_json, started_at, ended_at)
-           VALUES (?1, ?2, NULL, ?3, NULL, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)`,
+           VALUES (?1, ?2, ?14, ?3, ?15, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)`,
         )
         .bind(r.handId, r.tableId, r.handNo, r.buttonSeat, r.blinds.smallBlind, r.blinds.bigBlind, r.bombPot || r.blinds.ante,
-          r.deckCommitment, r.deckReveal, r.board.join(''), r.potsJson, r.startedAt, r.endedAt),
+          r.deckCommitment, r.deckReveal, r.board.join(''), r.potsJson, r.startedAt, r.endedAt, r.tournamentId, r.level),
     );
     for (const p of r.players) {
       stmts.push(

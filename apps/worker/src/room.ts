@@ -55,6 +55,11 @@ export interface TableConfig {
   timeoutsBeforeSitOut: number;
   /** A player sitting out this long loses the seat (frees seats held by people who walked away). */
   sitOutLimitMs: number;
+  /** 'ring' (players sit and leave freely) or 'tournament' (the tournament director seats everyone). */
+  mode?: 'ring' | 'tournament';
+  tournamentId?: string;
+  tournamentName?: string;
+  tableNo?: number;
 }
 
 export interface SeatState {
@@ -87,6 +92,8 @@ export interface Outbound {
 export interface HandRecord {
   handId: string;
   tableId: string;
+  tournamentId: string | null;
+  level: number | null;
   handNo: number;
   buttonSeat: number;
   blinds: BlindConfig;
@@ -127,6 +134,13 @@ export interface RoomState {
   buffer: { to: string | null; msg: ServerMsg }[];
   processed: Processed[];
   pendingRecords: HandRecord[];
+  /** Tournament: hands only start when the director allows (start, breaks, after each hand). */
+  hold?: boolean;
+  awaitingDirector?: boolean;
+  /** Delay before the next hand, chosen when the last hand ended. */
+  pendingDelayMs?: number;
+  level?: number | null;
+  closed?: boolean;
 }
 
 export interface RoomDeps {
@@ -135,8 +149,24 @@ export interface RoomDeps {
   commit(deck: Card[], salt: string): Promise<string>;
 }
 
+/** Sent to the tournament director after every tournament hand. */
+export interface HandReport {
+  tableId: string;
+  handId: string;
+  handNo: number;
+  level: number | null;
+  /** Everyone still seated after the hand. */
+  stacks: { userId: string; name: string; seat: number; stack: number; bankMs: number }[];
+  /** Players knocked out this hand, with the stack they started it with. */
+  busted: { userId: string; startStack: number; knockedOutBy: string | null }[];
+  /** Seated players starting with the next big blind: who moves first when balancing. */
+  moveOrder: string[];
+}
+
 export interface Effects {
   out: Outbound[];
+  /** Tournament tables only: the hand that just ended, for the director. */
+  report: HandReport | null;
   /** When to wake the table next; null = no alarm needed. */
   alarmAt: number | null;
   records: HandRecord[];
@@ -164,6 +194,10 @@ export function newRoomState(config: TableConfig): RoomState {
     buffer: [],
     processed: [],
     pendingRecords: [],
+    hold: config.mode === 'tournament',
+    awaitingDirector: false,
+    level: null,
+    closed: false,
   };
 }
 
@@ -176,6 +210,11 @@ const err = (code: string, message: string, extra: Record<string, unknown> = {})
 export class TableRoom {
   private out: Outbound[] = [];
   private records: HandRecord[] = [];
+  private report: HandReport | null = null;
+
+  private get tournament() {
+    return this.state.config.mode === 'tournament';
+  }
 
   constructor(
     public state: RoomState,
@@ -209,10 +248,13 @@ export class TableRoom {
         this.hello(user, msg.lastSeq, now);
         break;
       case 'sit':
-        this.sit(user, msg.seat, msg.buyIn, now);
-        break;
       case 'leave':
-        this.leave(user, now);
+        if (this.tournament) {
+          this.send(user.id, err('not_allowed', msg.t === 'sit' ? 'tournament seats are assigned by the tournament' : 'you cannot leave a tournament table; sit out instead'), false);
+          break;
+        }
+        if (msg.t === 'sit') this.sit(user, msg.seat, msg.buyIn, now);
+        else this.leave(user, now);
         break;
       case 'sit_out':
       case 'sit_in':
@@ -367,15 +409,16 @@ export class TableRoom {
   /* ---------- hand lifecycle ---------- */
 
   private eligibleSeats(): SeatState[] {
+    // In a tournament, players sitting out are still dealt in: they post blinds and fold.
     return Object.values(this.state.seats)
-      .filter((x) => !x.sittingOut && !x.leaving && x.stack > 0)
+      .filter((x) => (this.tournament || !x.sittingOut) && !x.leaving && x.stack > 0)
       .sort((a, b) => a.seat - b.seat);
   }
 
   private scheduleNextHand(now: number, delay: number) {
     const s = this.state;
     const running = s.hand && s.hand.phase !== 'complete';
-    if (running || s.nextHandAt !== null) return;
+    if (running || s.nextHandAt !== null || s.hold || s.awaitingDirector || s.closed) return;
     if (this.eligibleSeats().length >= 2) s.nextHandAt = now + delay;
   }
 
@@ -383,6 +426,7 @@ export class TableRoom {
     const s = this.state;
     if (s.nextHandAt === null || now < s.nextHandAt) return;
     s.nextHandAt = null;
+    if (s.hold || s.awaitingDirector || s.closed) return;
     if (s.hand && s.hand.phase !== 'complete') return;
     const players = this.eligibleSeats();
     if (players.length < 2) return;
@@ -533,11 +577,131 @@ export class TableRoom {
       const seat = s.seats[p.seat];
       if (seat && seat.userId === p.playerId) seat.stack = result.finalStacks[p.seat]!;
     }
+    const delay = result.showdown ? s.config.showdownDelayMs : s.config.nextHandDelayMs;
+    if (this.tournament) {
+      this.report = this.buildReport();
+      for (const seat of Object.values(s.seats)) if (seat.stack === 0) this.removeSeat(seat, 'busted');
+      // Wait for the director (balancing, breaks) before dealing again.
+      s.awaitingDirector = true;
+      s.pendingDelayMs = delay;
+      return;
+    }
     for (const seat of Object.values(s.seats)) {
       if (seat.leaving) this.removeSeat(seat, 'left');
       else if (seat.stack === 0) this.removeSeat(seat, 'busted');
     }
-    this.scheduleNextHand(now, result.showdown ? s.config.showdownDelayMs : s.config.nextHandDelayMs);
+    this.scheduleNextHand(now, delay);
+  }
+
+  private buildReport(): HandReport {
+    const s = this.state;
+    const hand = s.hand!;
+    const r = hand.result!;
+    const seated = Object.values(s.seats).filter((x) => x.stack > 0).sort((a, b) => a.seat - b.seat);
+    // Next big blind: the first seated player after this hand's big blind.
+    const after = seated.findIndex((x) => x.seat > hand.bbSeat);
+    const order = after === -1 ? seated : [...seated.slice(after), ...seated.slice(0, after)];
+    const potWinner = (seat: number) => r.pots.find((p) => p.eligibleSeats.includes(seat))?.winners[0]?.seat;
+    return {
+      tableId: s.config.tableId,
+      handId: hand.handId,
+      handNo: s.handNo,
+      level: s.level ?? null,
+      stacks: seated.map((x) => ({ userId: x.userId, name: x.name, seat: x.seat, stack: x.stack, bankMs: x.bankMs })),
+      busted: hand.players
+        .filter((p) => r.finalStacks[p.seat] === 0)
+        .map((p) => {
+          const by = potWinner(p.seat);
+          return { userId: p.playerId, startStack: p.startStack, knockedOutBy: by !== undefined ? (hand.players.find((x) => x.seat === by)?.playerId ?? null) : null };
+        }),
+      moveOrder: order.map((x) => x.userId),
+    };
+  }
+
+  /* ---------- tournament director controls (called by the TableDO over RPC) ---------- */
+
+  /** Seats players moved here by the director (start of tournament, balancing, late registration). */
+  seatPlayers(players: { userId: string; name: string; seat: number; stack: number; bankMs: number }[], now: number): Effects {
+    const s = this.state;
+    for (const p of players) {
+      const existing = this.seatOf(p.userId);
+      if (existing) delete s.seats[existing.seat];
+      let seatNo = p.seat;
+      if (s.seats[seatNo]) {
+        const free = Array.from({ length: s.config.maxSeats }, (_, i) => i + 1).find((n) => !s.seats[n]);
+        if (free === undefined) continue;
+        seatNo = free;
+      }
+      s.seats[seatNo] = {
+        seat: seatNo, userId: p.userId, name: p.name, stack: p.stack,
+        sittingOut: false, leaving: false, connected: false, bankMs: p.bankMs, timeouts: 0, sittingOutSince: null,
+      };
+      this.broadcast({ t: 'seat_update', status: 'joined', ...this.publicSeat(s.seats[seatNo]!) });
+    }
+    this.scheduleNextHand(now, s.config.nextHandDelayMs);
+    return this.flush(now);
+  }
+
+  /** Takes players off this table (moved by the director). Only between hands. */
+  removePlayers(userIds: string[], now: number): { removed: { userId: string; stack: number; bankMs: number }[]; effects: Effects } {
+    const s = this.state;
+    const live = s.hand && s.hand.phase !== 'complete';
+    const removed: { userId: string; stack: number; bankMs: number }[] = [];
+    if (!live) {
+      for (const id of userIds) {
+        const seat = this.seatOf(id);
+        if (!seat) continue;
+        removed.push({ userId: id, stack: seat.stack, bankMs: seat.bankMs });
+        delete s.seats[seat.seat];
+        this.broadcast({ t: 'seat_update', seat: seat.seat, userId: seat.userId, name: seat.name, status: 'moved', stack: seat.stack });
+      }
+    }
+    return { removed, effects: this.flush(now) };
+  }
+
+  /** The director has finished with the last hand: deal the next one (unless held). */
+  directorDone(now: number, opts: { hold?: boolean; close?: boolean } = {}): Effects {
+    const s = this.state;
+    s.awaitingDirector = false;
+    if (opts.hold !== undefined) s.hold = opts.hold;
+    if (opts.close) return this.close(now);
+    this.scheduleNextHand(now, s.pendingDelayMs ?? s.config.nextHandDelayMs);
+    return this.flush(now);
+  }
+
+  setLevel(level: number, blinds: BlindConfig, topUpBanks: boolean, now: number): Effects {
+    const s = this.state;
+    s.level = level;
+    s.config = { ...s.config, blinds };
+    if (topUpBanks) for (const seat of Object.values(s.seats)) seat.bankMs = topUpBank(seat.bankMs, s.config.timer);
+    this.broadcast({ t: 'level', level, blinds });
+    return this.flush(now);
+  }
+
+  setHold(hold: boolean, reason: string, now: number): Effects {
+    const s = this.state;
+    s.hold = hold;
+    this.broadcast({ t: 'hold', hold, reason });
+    if (!hold) this.scheduleNextHand(now, s.config.nextHandDelayMs);
+    return this.flush(now);
+  }
+
+  close(now: number): Effects {
+    const s = this.state;
+    s.closed = true;
+    s.hold = true;
+    s.nextHandAt = null;
+    this.broadcast({ t: 'table_closed' });
+    return this.flush(now);
+  }
+
+  status(): { free: boolean; closed: boolean; seats: Record<number, string> } {
+    const s = this.state;
+    return {
+      free: !(s.hand && s.hand.phase !== 'complete'),
+      closed: !!s.closed,
+      seats: Object.fromEntries(Object.values(s.seats).map((x) => [x.seat, x.userId])),
+    };
   }
 
   private buildRecord(now: number): HandRecord {
@@ -548,6 +712,8 @@ export class TableRoom {
     return {
       handId: hand.handId,
       tableId: s.config.tableId,
+      tournamentId: s.config.tournamentId ?? null,
+      level: s.level ?? null,
       handNo: s.handNo,
       buttonSeat: hand.buttonSeat,
       blinds: hand.blinds,
@@ -583,6 +749,7 @@ export class TableRoom {
   /** Frees seats held by players who have been sitting out too long (not mid-hand). */
   private removeAwayPlayers(now: number) {
     const s = this.state;
+    if (this.tournament) return; // tournament players keep their seat and blind off
     const hand = s.hand;
     for (const seat of Object.values(s.seats)) {
       if (!seat.sittingOut) continue;
@@ -593,7 +760,7 @@ export class TableRoom {
     }
   }
 
-  private removeSeat(seat: SeatState, status: 'left' | 'busted') {
+  private removeSeat(seat: SeatState, status: 'left' | 'busted' | 'moved') {
     delete this.state.seats[seat.seat];
     this.broadcast({ t: 'seat_update', seat: seat.seat, userId: seat.userId, name: seat.name, status, stack: seat.stack });
   }
@@ -620,6 +787,13 @@ export class TableRoom {
         handsUntilBomb: c.bombPotEvery > 0 ? s.handsUntilBomb : null,
         nextHandAt: s.nextHandAt,
         seats: Object.values(s.seats).map((x) => this.publicSeat(x)),
+        mode: c.mode ?? 'ring',
+        tournamentId: c.tournamentId ?? null,
+        tournamentName: c.tournamentName ?? null,
+        tableNo: c.tableNo ?? null,
+        level: s.level ?? null,
+        hold: !!s.hold,
+        closed: !!s.closed,
       },
       hand: s.hand ? viewFor(s.hand, mine?.seat ?? null) : null,
       deckCommitment: s.hand ? s.commitment : null,
@@ -658,12 +832,13 @@ export class TableRoom {
   private flush(_now: number): Effects {
     const s = this.state;
     const away = Object.values(s.seats)
-      .filter((x) => x.sittingOut && typeof x.sittingOutSince === 'number')
+      .filter((x) => !this.tournament && x.sittingOut && typeof x.sittingOutSince === 'number')
       .map((x) => x.sittingOutSince! + s.config.sitOutLimitMs);
     const deadlines = [s.clock && s.hand?.phase !== 'complete' ? s.clock.deadline : null, s.nextHandAt, ...away].filter((x): x is number => x !== null);
-    const effects: Effects = { out: this.out, alarmAt: deadlines.length ? Math.min(...deadlines) : null, records: this.records };
+    const effects: Effects = { out: this.out, alarmAt: deadlines.length ? Math.min(...deadlines) : null, records: this.records, report: this.report };
     this.out = [];
     this.records = [];
+    this.report = null;
     return effects;
   }
 }

@@ -3,8 +3,16 @@ import { cors } from 'hono/cors';
 import { hashIp, signToken, verifyToken, type TokenClaims } from './auth.js';
 import type { Env } from './env.js';
 import { TABLES } from './tables.js';
+import { defaultStructure, nextWeeklyStart } from './director.js';
+import type { TournamentMeta } from './tournament-do.js';
 
 export { TableDO } from './table-do.js';
+export { TournamentDO } from './tournament-do.js';
+
+/** Tournament tables are created by their tournament: "<tournamentId>-t<number>". */
+const TOURNAMENT_TABLE = /^[a-z0-9-]{3,60}-t\d{1,4}$/;
+const isTableId = (id: string) => !!TABLES[id] || TOURNAMENT_TABLE.test(id);
+const TOURNAMENT_ID = /^[a-z0-9-]{3,60}$/;
 
 type App = { Bindings: Env; Variables: { user: TokenClaims } };
 const app = new Hono<App>();
@@ -95,13 +103,24 @@ app.get('/api/v1/tables', (c) =>
   }),
 );
 
-/** A 30-second, single-use ticket for opening a table socket (keeps session tokens out of URLs and logs). */
+/**
+ * A 30-second, single-use ticket for opening a socket (keeps session tokens out of URLs and logs).
+ * Body: { tableId } for a table, or { tournamentId } for a tournament's clock and updates.
+ */
 app.post('/api/v1/ws-ticket', async (c) => {
   const u = await requireUser(c);
   if (u instanceof Response) return u;
-  const body = await c.req.json<{ tableId?: unknown }>().catch(() => ({ tableId: undefined }));
+  const body = await c.req.json<{ tableId?: unknown; tournamentId?: unknown }>().catch(() => ({ tableId: undefined, tournamentId: undefined }));
+  if (typeof body.tournamentId === 'string') {
+    if (!TOURNAMENT_ID.test(body.tournamentId)) return c.json({ error: 'unknown tournament' }, 404);
+    const ticket = await signToken(
+      { sub: u.sub, name: u.name, typ: 'tws', tableId: body.tournamentId, nonce: crypto.randomUUID(), exp: nowSec() + TICKET_SECONDS },
+      c.env.JWT_SECRET,
+    );
+    return c.json({ ticket, expiresIn: TICKET_SECONDS });
+  }
   const tableId = typeof body.tableId === 'string' ? body.tableId : '';
-  if (!TABLES[tableId]) return c.json({ error: 'unknown table' }, 404);
+  if (!isTableId(tableId)) return c.json({ error: 'unknown table' }, 404);
   const ticket = await signToken(
     { sub: u.sub, name: u.name, typ: 'ws', tableId, nonce: crypto.randomUUID(), exp: nowSec() + TICKET_SECONDS },
     c.env.JWT_SECRET,
@@ -111,7 +130,7 @@ app.post('/api/v1/ws-ticket', async (c) => {
 
 app.get('/api/v1/tables/:tableId/ws', async (c) => {
   const tableId = c.req.param('tableId');
-  if (!TABLES[tableId]) return c.json({ error: 'unknown table' }, 404);
+  if (!isTableId(tableId)) return c.json({ error: 'unknown table' }, 404);
   if (c.req.header('Upgrade') !== 'websocket') return c.json({ error: 'expected a websocket upgrade' }, 426);
   const claims = await verifyToken(c.req.query('ticket') ?? '', c.env.JWT_SECRET, 'ws');
   if (!claims || claims.tableId !== tableId || !claims.nonce) return c.json({ error: 'bad or expired ticket' }, 401);
@@ -158,6 +177,149 @@ app.get('/api/v1/me/hands', async (c) => {
   return c.json({ hands: results });
 });
 
+/* ---------- tournaments ---------- */
+
+async function optionalUser(c: Context<App>): Promise<TokenClaims | null> {
+  const r = await requireUser(c);
+  return r instanceof Response ? null : r;
+}
+
+const tournament = (env: Env, id: string) => env.TOURNAMENT.get(env.TOURNAMENT.idFromName(id));
+
+app.get('/api/v1/tournaments', async (c) => {
+  const u = await optionalUser(c);
+  const { results } = await c.env.DB.prepare(
+    `SELECT t.id, t.name, t.status, t.starts_at, t.reg_opens_at, t.starting_stack, t.table_size, t.max_players, t.late_reg_levels,
+       (SELECT COUNT(*) FROM tournament_entries e WHERE e.tournament_id = t.id AND e.status != 'unregistered') AS entrants,
+       (SELECT e.status FROM tournament_entries e WHERE e.tournament_id = t.id AND e.user_id = ?2) AS my_status
+     FROM tournaments t
+     WHERE t.status IN ('scheduled', 'registering', 'late_reg', 'running')
+        OR (t.status IN ('finished', 'cancelled') AND COALESCE(t.finished_at, t.starts_at) > ?1)
+     ORDER BY t.starts_at LIMIT 20`,
+  ).bind(Date.now() - 3 * 86_400_000, u?.sub ?? '').all();
+  return c.json({ tournaments: results, now: Date.now() });
+});
+
+app.get('/api/v1/tournaments/:id', async (c) => {
+  const id = c.req.param('id');
+  if (!TOURNAMENT_ID.test(id)) return c.json({ error: 'not found' }, 404);
+  const u = await optionalUser(c);
+  const summary = await tournament(c.env, id).summary(u?.sub ?? null);
+  return summary ? c.json(summary) : c.json({ error: 'not found' }, 404);
+});
+
+app.get('/api/v1/tournaments/:id/leaderboard', async (c) => {
+  const id = c.req.param('id');
+  if (!TOURNAMENT_ID.test(id)) return c.json({ error: 'not found' }, 404);
+  const board = await tournament(c.env, id).leaderboard();
+  return board ? c.json(board) : c.json({ error: 'not found' }, 404);
+});
+
+app.post('/api/v1/tournaments/:id/register', async (c) => {
+  const u = await requireUser(c);
+  if (u instanceof Response) return u;
+  const id = c.req.param('id');
+  if (!TOURNAMENT_ID.test(id)) return c.json({ error: 'not found' }, 404);
+  const r = await tournament(c.env, id).register({ id: u.sub, name: u.name });
+  return c.json(r, r.ok ? 200 : 409);
+});
+
+app.delete('/api/v1/tournaments/:id/register', async (c) => {
+  const u = await requireUser(c);
+  if (u instanceof Response) return u;
+  const id = c.req.param('id');
+  if (!TOURNAMENT_ID.test(id)) return c.json({ error: 'not found' }, 404);
+  const r = await tournament(c.env, id).unregister({ id: u.sub, name: u.name });
+  return c.json(r, r.ok ? 200 : 409);
+});
+
+app.get('/api/v1/tournaments/:id/ws', async (c) => {
+  const id = c.req.param('id');
+  if (c.req.header('Upgrade') !== 'websocket') return c.json({ error: 'expected a websocket upgrade' }, 426);
+  const claims = await verifyToken(c.req.query('ticket') ?? '', c.env.JWT_SECRET, 'tws');
+  if (!claims || claims.tableId !== id) return c.json({ error: 'bad or expired ticket' }, 401);
+  const headers = new Headers(c.req.raw.headers);
+  headers.set('x-user-id', claims.sub);
+  headers.set('x-user-name', claims.name);
+  return tournament(c.env, id).fetch(new Request(c.req.raw.url, { headers }));
+});
+
+/* ---------- weekly scheduler ---------- */
+
+const NY = 'America/New_York';
+
+/** Creates next Saturday's 8 PM Eastern tournament (registration opens 7 days before). Safe to run any number of times. */
+export async function ensureWeekly(env: Env, now: number): Promise<string> {
+  const startsAt = nextWeeklyStart(now, 6, 20, 0, NY);
+  const regOpensAt = startsAt - 7 * 86_400_000;
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: NY, year: 'numeric', month: '2-digit', day: '2-digit' }).format(startsAt);
+  const label = new Intl.DateTimeFormat('en-US', { timeZone: NY, month: 'short', day: 'numeric' }).format(startsAt);
+  const id = `weekly-${day}`;
+  const meta: TournamentMeta = {
+    id,
+    name: `Saturday Night Haven · ${label}`,
+    startsAt,
+    regOpensAt,
+    startingStack: 10_000,
+    tableSize: 9,
+    maxPlayers: 500,
+    minPlayers: 2,
+    lateRegLevels: 6,
+    structure: defaultStructure(),
+  };
+  await env.DB.prepare(
+    `INSERT OR IGNORE INTO tournaments (id, name, structure_id, status, entry_type, starting_stack, table_size, max_players, min_players,
+       late_reg_levels, reg_opens_at, starts_at, recurrence_rule, created_at)
+     VALUES (?1, ?2, 'weekly-default', 'registering', 'free', ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'WEEKLY;SAT;20:00;America/New_York', ?10)`,
+  ).bind(id, meta.name, meta.startingStack, meta.tableSize, meta.maxPlayers, meta.minPlayers, meta.lateRegLevels, regOpensAt, startsAt, now).run();
+  await tournament(env, id).init(meta);
+  return id;
+}
+
+/* ---------- development helpers (DEV_TOOLS=1 only) ---------- */
+
+app.post('/api/v1/dev/tournaments', async (c) => {
+  if (c.env.DEV_TOOLS !== '1') return c.json({ error: 'not found' }, 404);
+  const b = await c.req.json<Record<string, unknown>>().catch(() => ({}) as Record<string, unknown>);
+  const num = (k: string, d: number) => (typeof b[k] === 'number' ? (b[k] as number) : d);
+  const now = Date.now();
+  const id = `dev-${crypto.randomUUID().slice(0, 8)}`;
+  const actionMs = num('actionMs', 20_000);
+  const meta: TournamentMeta = {
+    id,
+    name: typeof b.name === 'string' ? b.name.slice(0, 60) : 'Test Tournament',
+    startsAt: now + num('startsInSec', 60) * 1000,
+    regOpensAt: now,
+    startingStack: num('startingStack', 10_000),
+    tableSize: num('tableSize', 9),
+    maxPlayers: num('maxPlayers', 500),
+    minPlayers: num('minPlayers', 2),
+    lateRegLevels: num('lateRegLevels', 2),
+    structure: defaultStructure(num('levelSec', 60), num('breakSec', 0), 5, num('breakEvery', 6)),
+    timer: { actionMs, initialBankMs: num('bankMs', 30_000), bankTopUpMs: 5_000, maxBankMs: 60_000 },
+    handDelayMs: num('handDelayMs', 2_500),
+    showdownDelayMs: num('showdownDelayMs', 5_000),
+  };
+  await c.env.DB.prepare(
+    `INSERT INTO tournaments (id, name, structure_id, status, entry_type, starting_stack, table_size, max_players, min_players,
+       late_reg_levels, reg_opens_at, starts_at, created_at)
+     VALUES (?1, ?2, 'weekly-default', 'registering', 'free', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`,
+  ).bind(id, meta.name, meta.startingStack, meta.tableSize, meta.maxPlayers, meta.minPlayers, meta.lateRegLevels, meta.regOpensAt, meta.startsAt, now).run();
+  await tournament(c.env, id).init(meta);
+  return c.json({ id, startsAt: meta.startsAt });
+});
+
+app.post('/api/v1/dev/run-scheduler', async (c) => {
+  if (c.env.DEV_TOOLS !== '1') return c.json({ error: 'not found' }, 404);
+  return c.json({ id: await ensureWeekly(c.env, Date.now()) });
+});
+
 app.notFound((c) => (c.req.path.startsWith('/api/') ? c.json({ error: 'not found' }, 404) : c.env.ASSETS.fetch(c.req.raw)));
 
-export default app;
+export default {
+  fetch: app.fetch,
+  /** Cron trigger: keeps next Saturday's tournament created and scheduled. */
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(ensureWeekly(env, Date.now()));
+  },
+} satisfies ExportedHandler<Env>;

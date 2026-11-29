@@ -288,3 +288,81 @@ describe('reconnect', () => {
     expect(c.out[0]!.msg).toMatchObject({ status: 'reconnected', seat: 1 });
   });
 });
+
+describe('tournament tables', () => {
+  function tournamentRoom() {
+    return makeRoom({ mode: 'tournament', tournamentId: 'wk1', tableId: 'wk1-t1', nextHandDelayMs: 1000, showdownDelayMs: 1000 });
+  }
+  const seatAll = (room: TableRoom, now: number, stacks: number[] = [10_000, 10_000, 10_000]) =>
+    room.seatPlayers([A, B, C].slice(0, stacks.length).map((u, i) => ({ userId: u.id, name: u.name, seat: i + 1, stack: stacks[i]!, bankMs: 30_000 })), now);
+
+  it('only the director seats players, and hands wait until the table is released', async () => {
+    const room = tournamentRoom();
+    const e = await room.message(A, { t: 'sit', seat: 1, buyIn: 5000 }, 0);
+    expect(ofType(e.out.map((o) => o.msg), 'error')[0]!.code).toBe('not_allowed');
+    seatAll(room, 0);
+    expect(room.state.nextHandAt).toBeNull(); // held
+    room.setLevel(1, { smallBlind: 50, bigBlind: 100, ante: 0 }, false, 0);
+    const released = room.setHold(false, 'start', 0);
+    expect(released.alarmAt).toBe(1000);
+    await room.alarm(1000);
+    expect(room.state.hand?.phase).toBe('preflop');
+    expect(room.state.hand?.blinds.bigBlind).toBe(100);
+  });
+
+  it('reports each hand to the director and waits before dealing the next', async () => {
+    const room = tournamentRoom();
+    seatAll(room, 0, [10_000, 10_000, 300]);
+    room.setLevel(3, { smallBlind: 100, bigBlind: 200, ante: 0 }, false, 0);
+    room.setHold(false, 'start', 0);
+    let { at } = await tick(room);
+    let last: Effects | null = null;
+    // The short stack shoves; the others call and check it down.
+    while (room.state.hand!.phase !== 'complete') {
+      const u = toActUser(room, [A, B, C]);
+      const h = room.state.hand!;
+      const me = h.players.find((p) => p.playerId === u.id)!;
+      last = await act(room, u, u === C ? 'all_in' : me.committed < h.currentBet ? 'call' : 'check', (at += 50));
+    }
+    const report = last!.report!;
+    expect(report).toMatchObject({ tableId: 'wk1-t1', level: 3 });
+    expect(report.stacks.reduce((n, x) => n + x.stack, 0)).toBe(20_300);
+    for (const b of report.busted) expect(room.state.seats[[A, B, C].findIndex((u) => u.id === b.userId) + 1]).toBeUndefined();
+    expect(report.moveOrder).toEqual(report.stacks.map((x) => x.userId).sort((a, b) => report.moveOrder.indexOf(a) - report.moveOrder.indexOf(b)));
+    expect(room.state.awaitingDirector).toBe(true);
+    expect(room.state.nextHandAt).toBeNull();
+    room.directorDone(at);
+    expect(room.state.nextHandAt).toBe(at + 1000);
+  });
+
+  it('moves players off the table only between hands', async () => {
+    const room = tournamentRoom();
+    seatAll(room, 0);
+    room.setHold(false, 'start', 0);
+    const { at } = await tick(room);
+    expect(room.removePlayers([A.id], at).removed).toEqual([]); // mid-hand: refused
+    let now = at;
+    while (room.state.hand!.phase !== 'complete') await act(room, toActUser(room, [A, B, C]), 'fold', (now += 10));
+    const { removed, effects } = room.removePlayers([A.id], now);
+    expect(removed).toEqual([{ userId: A.id, stack: expect.any(Number), bankMs: expect.any(Number) }]);
+    expect(effects.out.map((o) => o.msg)).toContainEqual(expect.objectContaining({ t: 'seat_update', status: 'moved', userId: A.id }));
+  });
+
+  it('keeps dealing in players who sit out: they post blinds and fold', async () => {
+    const room = tournamentRoom();
+    seatAll(room, 0);
+    await room.message(C, { t: 'sit_out' }, 0);
+    room.setHold(false, 'start', 0);
+    await tick(room);
+    expect(room.state.hand!.players.map((p) => p.playerId)).toContain(C.id);
+  });
+
+  it('closes when the director breaks the table', async () => {
+    const room = tournamentRoom();
+    seatAll(room, 0);
+    const e = room.close(5);
+    expect(e.out.map((o) => o.msg)).toContainEqual(expect.objectContaining({ t: 'table_closed' }));
+    room.setHold(false, 'x', 6);
+    expect(room.state.nextHandAt).toBeNull();
+  });
+});

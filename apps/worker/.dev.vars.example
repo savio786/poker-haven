@@ -1,2 +1,5 @@
 # Copy to .dev.vars for local development. In production: npx wrangler secret put JWT_SECRET
 JWT_SECRET=change-me-to-at-least-32-random-characters-please
+
+# Turns on /api/v1/dev/* test helpers locally. Never set in production.
+DEV_TOOLS=1
