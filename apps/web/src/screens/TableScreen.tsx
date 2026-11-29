@@ -1,0 +1,138 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { Session } from '../lib/api';
+import { setSoundEnabled, soundEnabled, unlockAudio } from '../lib/sound';
+import { useTable } from '../state/useTable';
+import { chips } from '../state/table';
+import { ActionBar } from '../components/ActionBar';
+import { Backdrop, Logo } from '../components/art';
+import { LANDSCAPE, PORTRAIT } from '../components/geometry';
+import { BuyInDialog, HistoryPanel, Toast } from '../components/Panels';
+import { TableStage } from '../components/TableStage';
+
+function useNow(active: boolean) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), active ? 100 : 500);
+    return () => clearInterval(id);
+  }, [active]);
+  return now;
+}
+
+/** Largest stage that fits the space for the chosen layout. */
+function useStageSize() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setBox({ w: e!.contentRect.width, h: e!.contentRect.height }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const portrait = box.w > 0 && box.w / box.h < 0.95;
+  const L = portrait ? PORTRAIT : LANDSCAPE;
+  const width = Math.min(box.w, box.h * L.aspect);
+  return { ref, L, width };
+}
+
+export function TableScreen({ tableId, session, onExit }: { tableId: string; session: Session; onExit: () => void }) {
+  const t = useTable(tableId, session);
+  const { state, connection } = t;
+  const now = useNow(!!state.turn);
+  const { ref, L, width } = useStageSize();
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [sitAt, setSitAt] = useState<number | null>(null);
+  const [sound, setSound] = useState(soundEnabled());
+  const [preFold, setPreFold] = useState(false);
+
+  // "Check / Fold when it's my turn"
+  useEffect(() => {
+    const legal = state.turn?.seat === state.mySeat ? state.turn?.legal : null;
+    if (preFold && legal) {
+      setPreFold(false);
+      t.act(legal.canCheck ? 'check' : 'fold');
+    }
+  }, [state.turn]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setPreFold(false), [state.hand?.handId]);
+
+  const me = state.mySeat !== null ? state.seats[state.mySeat] : null;
+  const myPlayer = state.mySeat !== null ? state.hand?.players[state.mySeat] : undefined;
+  const canShow = !!state.hand?.result && !state.hand.result.showdown && !!myPlayer && !myPlayer.handName && !state.hand.players[state.mySeat!]?.best5 && !!myPlayer.cards;
+
+  return (
+    <div className="relative flex h-full flex-col overflow-hidden" onPointerDown={unlockAudio}>
+      <Backdrop />
+      {/* Top bar */}
+      <header className="relative z-20 flex items-center gap-2 border-b-2 border-gold-500/70 bg-gradient-to-b from-[#3a0812] to-[#24050c] px-2 py-1.5 sm:px-4">
+        <button type="button" onClick={onExit} className="btn btn-dark h-10 w-10 shrink-0 rounded-full text-xl" aria-label="Back to lobby">«</button>
+        <Logo className="hidden text-2xl sm:flex" />
+        <div className="min-w-0 flex-1 px-2 sm:text-center">
+          <div className="truncate font-display text-xl leading-none text-cream">{state.table?.name ?? 'Joining table…'}</div>
+          {state.table && (
+            <div className="text-xs text-cream/60">
+              Blinds {chips(state.table.blinds.smallBlind)}/{chips(state.table.blinds.bigBlind)}
+              {state.hand ? ` · Hand #${state.hand.handNo}` : ''}
+            </div>
+          )}
+        </div>
+        <button type="button" className="btn btn-dark h-10 px-3 text-lg" onClick={() => setHistoryOpen(true)} aria-label="Hand history">
+          <span aria-hidden>📜</span><span className="hidden sm:inline"> History</span>
+        </button>
+        <button
+          type="button"
+          className="btn btn-dark h-10 w-10 text-lg"
+          aria-label={sound ? 'Turn sound off' : 'Turn sound on'}
+          aria-pressed={sound}
+          onClick={() => {
+            setSoundEnabled(!sound);
+            setSound(!sound);
+          }}
+        >
+          {sound ? '🔊' : '🔇'}
+        </button>
+        {me && (
+          <>
+            <button type="button" className="btn btn-dark hidden h-10 px-3 text-lg sm:block" onClick={me.sittingOut ? t.sitIn : t.sitOut}>
+              {me.sittingOut ? 'Sit in' : 'Sit out'}
+            </button>
+            <button type="button" className="btn btn-dark h-10 px-3 text-lg" onClick={t.leave}>Leave</button>
+          </>
+        )}
+      </header>
+
+      {connection === 'reconnecting' && (
+        <div className="relative z-30 bg-amber-500 py-1 text-center text-sm font-semibold text-black">Connection lost. Reconnecting…</div>
+      )}
+
+      {/* Table */}
+      <main ref={ref} className="relative z-10 flex min-h-0 flex-1 items-center justify-center px-1 pt-2">
+        {width > 0 && state.table && <TableStage state={state} layout={L} width={width} now={now} onSit={setSitAt} />}
+        {!state.table && <p className="font-display text-2xl text-cream/70">Joining table…</p>}
+        {me?.sittingOut && (
+          <div className="absolute bottom-4 left-1/2 z-20 -translate-x-1/2">
+            <button type="button" className="btn btn-gold px-6 py-2 text-xl" onClick={t.sitIn}>I'm back: sit in</button>
+          </div>
+        )}
+      </main>
+
+      {/* Actions */}
+      <footer className="relative z-20 mx-auto w-full max-w-5xl px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        <ActionBar state={state} pending={t.pending} act={t.act} preFold={preFold} setPreFold={setPreFold} onShow={t.show} canShow={canShow} />
+      </footer>
+
+      {historyOpen && <HistoryPanel state={state} onClose={() => setHistoryOpen(false)} />}
+      {sitAt !== null && state.table && (
+        <BuyInDialog
+          state={state}
+          seat={sitAt}
+          onCancel={() => setSitAt(null)}
+          onSit={(buyIn) => {
+            t.sit(sitAt, buyIn);
+            setSitAt(null);
+          }}
+        />
+      )}
+      <Toast notice={state.notice} />
+    </div>
+  );
+}

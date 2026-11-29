@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Poker Haven: table test page</title>
+<style>
+  :root { color-scheme: dark; --bg:#14080c; --panel:#241016; --line:#4a2530; --gold:#e3b04b; --text:#f4e9ec; --muted:#b9a2a8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:12px 20px; border-bottom:2px solid var(--gold); display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:18px; color:var(--gold); }
+  main { display:grid; grid-template-columns: 1fr 340px; gap:16px; padding:16px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  button, input, select { font:inherit; border-radius:6px; border:1px solid var(--line); background:#33161e; color:var(--text); padding:6px 10px; }
+  button { cursor:pointer; } button:hover { border-color:var(--gold); } button:disabled { opacity:.4; cursor:default; }
+  .seats { display:grid; grid-template-columns: repeat(3, 1fr); gap:8px; margin:12px 0; }
+  .seat { border:1px solid var(--line); border-radius:8px; padding:8px; min-height:74px; }
+  .seat.turn { border-color:var(--gold); box-shadow:0 0 0 1px var(--gold) inset; }
+  .seat.me { background:#3a1a24; }
+  .seat .n { font-weight:600; } .muted { color:var(--muted); font-size:13px; }
+  .cards { font-size:20px; letter-spacing:2px; }
+  .r { color:#ff6b6b; }
+  .board { font-size:26px; min-height:36px; margin:6px 0; }
+  .controls { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px; }
+  #log { height:420px; overflow:auto; font:12px/1.4 ui-monospace, monospace; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Poker Haven: table test page</h1>
+  <span class="muted">Plain test page for step 3. The real table design comes in step 4.</span>
+</header>
+<main>
+  <section class="panel">
+    <div class="controls">
+      <input id="name" placeholder="Your name" maxlength="20" />
+      <button id="login">Play as guest</button>
+      <select id="table"></select>
+      <button id="join" disabled>Open table</button>
+      <span id="me" class="muted"></span>
+    </div>
+    <div class="controls">
+      <span class="muted">Seat</span><select id="seatNo"></select>
+      <input id="buyIn" type="number" value="5000" step="100" style="width:100px" />
+      <button id="sit" disabled>Sit</button>
+      <button id="leave" disabled>Leave</button>
+      <button id="sitout" disabled>Sit out</button>
+      <button id="show" disabled>Show cards</button>
+    </div>
+    <div class="board" id="board"></div>
+    <div class="muted" id="pot"></div>
+    <div class="seats" id="seats"></div>
+    <div class="controls" id="actions">
+      <button data-k="fold" disabled>Fold</button>
+      <button data-k="check" disabled>Check</button>
+      <button data-k="call" disabled>Call</button>
+      <input id="amount" type="range" min="0" max="0" value="0" style="width:180px" disabled />
+      <span id="amountLabel" class="muted"></span>
+      <button data-k="raise" disabled>Bet / Raise</button>
+      <button data-k="all_in" disabled>All-in</button>
+      <span id="clock" class="muted"></span>
+    </div>
+  </section>
+  <section class="panel"><div class="muted">Messages from the server</div><div id="log"></div></section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let token = localStorage.getItem('ph_token') || null, me = JSON.parse(localStorage.getItem('ph_me') || 'null');
+let ws = null, tableId = null, table = null, hand = null, mySeat = null, myCards = null, lastSeq = 0, turn = null, seats = {};
+const suit = { s: '♠', h: '<span class="r">♥</span>', d: '<span class="r">♦</span>', c: '♣' };
+const card = (c) => (c ? c[0].replace('T', '10') + suit[c[1]] : '🂠');
+const log = (m) => { const el = $('log'); el.textContent = JSON.stringify(m) + '\n' + el.textContent.slice(0, 20000); };
+
+async function api(path, body) {
+  const r = await fetch('/api/v1' + path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  return r.json();
+}
+
+async function init() {
+  const { tables } = await api('/tables');
+  $('table').innerHTML = tables.map((t) => `<option value="${t.tableId}">${t.name}</option>`).join('');
+  if (me) { $('me').textContent = 'Signed in as ' + me.name; $('join').disabled = false; }
+}
+
+$('login').onclick = async () => {
+  const r = await api('/guest', { name: $('name').value });
+  if (r.error) return alert(r.error);
+  token = r.token; me = r.user;
+  localStorage.setItem('ph_token', token); localStorage.setItem('ph_me', JSON.stringify(me));
+  $('me').textContent = 'Signed in as ' + me.name; $('join').disabled = false;
+};
+
+$('join').onclick = () => connect($('table').value);
+
+async function connect(id, resume) {
+  tableId = id;
+  const { ticket, error } = await api('/ws-ticket', { tableId: id });
+  if (error) return alert(error);
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v1/tables/${id}/ws?ticket=${encodeURIComponent(ticket)}`);
+  ws.onopen = () => send({ t: 'hello', ...(resume ? { lastSeq } : {}) });
+  ws.onmessage = (e) => handle(JSON.parse(e.data));
+  ws.onclose = () => setTimeout(() => tableId && connect(tableId, true), 1500); // auto-reconnect and resync
+  ['sit', 'leave', 'sitout', 'show'].forEach((b) => ($(b).disabled = false));
+}
+const send = (m) => ws && ws.readyState === 1 && ws.send(JSON.stringify(m));
+
+function handle(m) {
+  if (m.t === 'replay') { m.messages.forEach(handle); lastSeq = m.seq; return; }
+  log(m);
+  if (typeof m.seq === 'number' && m.t !== 'welcome') lastSeq = Math.max(lastSeq, m.seq);
+  switch (m.t) {
+    case 'welcome':
+      lastSeq = m.seq; table = m.table; mySeat = m.you.seat; turn = m.turn;
+      seats = Object.fromEntries(m.table.seats.map((s) => [s.seat, s]));
+      hand = m.hand; myCards = m.hand?.players.find((p) => p.seat === mySeat)?.holeCards || null;
+      $('seatNo').innerHTML = Array.from({ length: table.maxSeats }, (_, i) => `<option>${i + 1}</option>`).join('');
+      $('buyIn').min = table.minBuyIn; $('buyIn').max = table.maxBuyIn;
+      break;
+    case 'seat_update':
+      if (['left', 'busted'].includes(m.status)) { delete seats[m.seat]; if (m.userId === me.id) mySeat = null; }
+      else { seats[m.seat] = { ...seats[m.seat], ...m }; if (m.userId === me.id) mySeat = m.seat; }
+      break;
+    case 'hand_start':
+      hand = { handId: m.handId, board: [], buttonSeat: m.button, players: m.seats.map((s) => ({ ...s, committed: 0, folded: false })), potTotal: 0 };
+      myCards = null; turn = null;
+      break;
+    case 'hole_cards': myCards = m.cards; break;
+    case 'blinds_posted':
+      for (const p of m.posts) { const hp = hand.players.find((x) => x.seat === p.seat); hp.stack -= p.amount; if (p.kind !== 'post_bomb' && p.kind !== 'post_ante') hp.committed += p.amount; hand.potTotal += p.amount; }
+      break;
+    case 'player_action': {
+      const hp = hand.players.find((x) => x.seat === m.seat);
+      Object.assign(hp, { stack: m.stack, committed: m.committed, folded: hp.folded || m.kind.includes('fold'), last: m.kind });
+      hand.potTotal = m.potTotal; break;
+    }
+    case 'street': hand.board = m.board; hand.players.forEach((p) => (p.committed = 0)); break;
+    case 'action_request': turn = m; break;
+    case 'time_bank': if (turn) turn.deadline = m.deadline; break;
+    case 'hand_end':
+      turn = null; hand.result = m;
+      for (const [s, v] of Object.entries(m.finalStacks)) {
+        if (seats[s]) seats[s].stack = v;
+        const hp = hand.players.find((x) => x.seat === +s); if (hp) { hp.stack = v; hp.committed = 0; }
+      }
+      break;
+    case 'shown': if (hand?.result) hand.result.shown.push(m); break;
+    case 'ack': if (!m.ok) alert(m.code + ': ' + (m.message || '')); break;
+    case 'error': alert(m.code + ': ' + m.message); break;
+  }
+  render();
+}
+
+function render() {
+  $('board').innerHTML = (hand?.board || []).map(card).join(' ');
+  $('pot').textContent = hand ? `Pot ${hand.potTotal}` + (hand.result ? ' · hand over' : '') : 'Waiting for players';
+  const shown = Object.fromEntries((hand?.result?.shown || []).map((s) => [s.seat, s]));
+  $('seats').innerHTML = Array.from({ length: table?.maxSeats || 0 }, (_, i) => {
+    const n = i + 1, s = seats[n], hp = hand?.players.find((p) => p.seat === n);
+    if (!s) return `<div class="seat"><span class="muted">Seat ${n}: empty</span></div>`;
+    const cards = n === mySeat && myCards ? myCards : shown[n]?.cards;
+    const flags = [hand?.buttonSeat === n ? 'Dealer' : '', s.sittingOut ? 'sitting out' : '', s.connected === false ? 'offline' : '', hp?.folded ? 'folded' : '', hp?.last || ''].filter(Boolean).join(' · ');
+    return `<div class="seat ${turn?.seat === n ? 'turn' : ''} ${n === mySeat ? 'me' : ''}">
+      <div class="n">${n}. ${s.name}</div>
+      <div>${hp ? hp.stack : s.stack} chips${hp?.committed ? ` · bet ${hp.committed}` : ''}</div>
+      <div class="cards">${hp ? (cards ? cards.map(card).join(' ') : hp.folded ? '' : '🂠 🂠') : ''}${shown[n]?.handName ? ` <span class="muted">${shown[n].handName}</span>` : ''}</div>
+      <div class="muted">${flags}</div></div>`;
+  }).join('');
+
+  const mine = turn && turn.seat === mySeat ? turn.legal : null;
+  document.querySelectorAll('#actions button').forEach((b) => (b.disabled = true));
+  $('amount').disabled = true;
+  if (mine) {
+    $('actions').querySelector('[data-k=fold]').disabled = false;
+    $('actions').querySelector('[data-k=check]').disabled = !mine.canCheck;
+    const call = $('actions').querySelector('[data-k=call]');
+    call.disabled = mine.canCheck; call.textContent = mine.canCheck ? 'Call' : `Call ${mine.callAmount}`;
+    const canAgg = mine.canBet || mine.canRaise;
+    $('actions').querySelector('[data-k=raise]').disabled = !canAgg;
+    $('actions').querySelector('[data-k=all_in]').disabled = false;
+    if (canAgg) { const a = $('amount'); a.disabled = false; a.min = mine.minTo; a.max = mine.maxTo; if (+a.value < mine.minTo) a.value = mine.minTo; }
+  }
+  $('amountLabel').textContent = $('amount').disabled ? '' : 'to ' + $('amount').value;
+  $('show').disabled = !(hand?.result && mySeat && !hand.result.showdown);
+}
+
+document.querySelectorAll('#actions button').forEach((b) => (b.onclick = () => {
+  const kind = b.dataset.k === 'raise' ? (turn.legal.canBet ? 'bet' : 'raise') : b.dataset.k;
+  send({ t: 'action', actionId: crypto.randomUUID(), handId: turn.handId, kind, ...(b.dataset.k === 'raise' ? { amount: +$('amount').value } : {}) });
+}));
+$('amount').oninput = render;
+$('sit').onclick = () => send({ t: 'sit', seat: +$('seatNo').value, buyIn: +$('buyIn').value });
+$('leave').onclick = () => send({ t: 'leave' });
+$('sitout').onclick = () => { const out = $('sitout').textContent === 'Sit out'; send({ t: out ? 'sit_out' : 'sit_in' }); $('sitout').textContent = out ? 'Sit in' : 'Sit out'; };
+$('show').onclick = () => send({ t: 'show', handId: hand.handId });
+setInterval(() => { $('clock').textContent = turn ? `Seat ${turn.seat}: ${Math.max(0, Math.ceil((turn.deadline - Date.now()) / 1000))}s` : ''; }, 250);
+init();
+</script>
+</body>
+</html>

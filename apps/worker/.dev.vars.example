@@ -1,0 +1,2 @@
+# Copy to .dev.vars for local development. In production: npx wrangler secret put JWT_SECRET
+JWT_SECRET=change-me-to-at-least-32-random-characters-please

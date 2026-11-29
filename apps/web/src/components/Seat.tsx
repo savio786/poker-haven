@@ -1,0 +1,137 @@
+import type { CSSProperties } from 'react';
+import type { HandPlayer, SeatInfo, Turn } from '../state/table';
+import { chips } from '../state/table';
+import { Avatar } from './art';
+import { PlayingCard } from './PlayingCard';
+
+const ACTION_LABEL: Record<string, string> = {
+  fold: 'Fold', timeout_fold: 'Fold', check: 'Check', timeout_check: 'Check', call: 'Call',
+  bet: 'Bet', raise: 'Raise', all_in: 'All-in', post_sb: 'SB', post_bb: 'BB', post_ante: 'Ante', post_bomb: 'Bomb',
+};
+
+function TimerRing({ turn, now }: { turn: Turn; now: number }) {
+  const total = Math.max(1, turn.deadline - turn.startedAt);
+  const left = Math.max(0, turn.deadline - now);
+  const f = Math.min(1, left / total);
+  const colour = turn.usingBank ? '#b18cff' : f > 0.5 ? '#f8dd94' : f > 0.25 ? '#f59e0b' : '#ef4444';
+  const C = 2 * Math.PI * 47;
+  return (
+    <svg viewBox="0 0 100 100" className="pointer-events-none absolute -inset-[9%] h-[118%] w-[118%] -rotate-90" aria-hidden>
+      <circle cx="50" cy="50" r="47" fill="none" stroke="rgba(0,0,0,0.45)" strokeWidth="6" />
+      <circle cx="50" cy="50" r="47" fill="none" stroke={colour} strokeWidth="6" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - f)} />
+    </svg>
+  );
+}
+
+export interface SeatProps {
+  seat: SeatInfo;
+  player: HandPlayer | null;
+  isMe: boolean;
+  turn: Turn | null;
+  now: number;
+  style: CSSProperties;
+  /** Deal animation settings for this seat's two cards. */
+  deal: { animate: boolean; dx: number; dy: number; delays: [number, number] };
+  portrait: boolean;
+  handOver: boolean;
+}
+
+export function Seat({ seat, player, isMe, turn, now, style, deal, portrait, handOver }: SeatProps) {
+  const myTurn = turn?.seat === seat.seat;
+  const folded = !!player?.folded;
+  const label = player?.lastAction && !handOver ? ACTION_LABEL[player.lastAction.kind] : undefined;
+  const showFaces = !!player?.cards;
+  const cardW = isMe ? (portrait ? 5.4 : 5.4) : showFaces ? (portrait ? 4.4 : 3.6) : portrait ? 3.4 : 2.7;
+  const won = player?.won;
+
+  const cards = player && !folded && (
+    <div
+      className={`absolute flex ${isMe ? '' : 'left-1/2 -translate-x-1/2'}`}
+      style={
+        isMe
+          ? { left: 'calc(50% + var(--u) * 2.6)', bottom: 'calc(var(--u) * 3.2)', gap: 'calc(var(--u) * 0.4)' }
+          : { bottom: 'calc(var(--u) * 5.2)', gap: 'calc(var(--u) * -0.6)' }
+      }
+    >
+      {[0, 1].map((i) => (
+        <div
+          key={i}
+          className={deal.animate ? 'deal-in' : ''}
+          style={{ ['--dx' as string]: `${deal.dx}px`, ['--dy' as string]: `${deal.dy}px`, animationDelay: `${deal.delays[i]}ms`, transform: !isMe && !showFaces ? `rotate(${i ? 8 : -8}deg)` : undefined }}
+        >
+          <PlayingCard card={player.cards?.[i] ?? null} w={cardW} highlight={!!won && !!player.cards?.[i] && !!player.best5?.includes(player.cards[i]!)} />
+        </div>
+      ))}
+    </div>
+  );
+
+  return (
+    <div className="absolute -translate-x-1/2 -translate-y-1/2" style={style} data-seat={seat.seat}>
+      <div className="relative flex flex-col items-center" style={{ width: 'calc(var(--u) * 13)' }}>
+        {!isMe && cards}
+        <div
+          className={`relative rounded-full border-[calc(var(--u)*0.3)] ${myTurn ? 'border-gold-300' : 'border-gold-700'} bg-wine-900 shadow-[0_4px_14px_rgba(0,0,0,0.7)] ${won ? 'win-glow' : ''}`}
+          style={{ width: 'calc(var(--u) * 7.4)', height: 'calc(var(--u) * 7.4)' }}
+        >
+          <div className={`h-full w-full overflow-hidden rounded-full transition-opacity ${folded || seat.sittingOut ? 'opacity-40' : ''}`}>
+            <Avatar userId={seat.userId} name={seat.name} />
+          </div>
+          {myTurn && turn && <TimerRing turn={turn} now={now} />}
+          {!seat.connected && (
+            <span className="absolute -bottom-[2%] -right-[12%] z-20 rounded-full bg-black/85 px-[calc(var(--u)*0.6)] text-[calc(var(--u)*1.05)] text-gold-300" title="Disconnected">
+              offline
+            </span>
+          )}
+          {label && (
+            <span key={`${label}${player?.lastAction?.amount}`} className={`pop absolute left-1/2 top-[-14%] -translate-x-1/2 whitespace-nowrap rounded-full px-[calc(var(--u)*0.8)] font-display text-[calc(var(--u)*1.35)] leading-[1.5] shadow ${label === 'All-in' ? 'bg-magenta text-white' : label === 'Fold' ? 'bg-black/80 text-white/80' : 'bg-cream text-wine-900'}`}>
+              {label}
+            </span>
+          )}
+        </div>
+        <div
+          className={`relative z-10 -mt-[calc(var(--u)*0.9)] flex flex-col items-center rounded-[calc(var(--u)*1)] border border-gold-700/80 bg-gradient-to-b from-wine-800/95 to-wine-950/95 px-[calc(var(--u)*1.1)] py-[calc(var(--u)*0.3)] shadow-[0_3px_10px_rgba(0,0,0,0.7)] ${isMe ? 'ring-1 ring-gold-400/70' : ''}`}
+          style={{ minWidth: 'calc(var(--u) * 10)' }}
+        >
+          <span className="max-w-[calc(var(--u)*11)] truncate text-[calc(var(--u)*1.35)] leading-tight text-cream/90">{seat.name}</span>
+          <span className="font-display text-[calc(var(--u)*1.8)] leading-tight text-gold-300">
+            {player?.allIn && !handOver ? 'ALL-IN' : chips(player ? player.stack : seat.stack)}
+          </span>
+        </div>
+        {(seat.sittingOut || seat.leaving) && (
+          <span className="mt-[calc(var(--u)*0.3)] rounded bg-black/70 px-[calc(var(--u)*0.6)] text-[calc(var(--u)*1.1)] text-cream/80">
+            {seat.leaving ? 'Leaving' : 'Sitting out'}
+          </span>
+        )}
+        {player?.handName && (
+          <span className="fade-up mt-[calc(var(--u)*0.3)] whitespace-nowrap rounded-full bg-gold-400 px-[calc(var(--u)*0.8)] font-display text-[calc(var(--u)*1.3)] text-wine-900">
+            {player.handName}
+          </span>
+        )}
+        {won ? (
+          <span className="float-up pointer-events-none absolute left-1/2 top-0 font-display text-[calc(var(--u)*2.4)] text-gold-300 [text-shadow:0_2px_6px_#000]">
+            +{chips(won)}
+          </span>
+        ) : null}
+        {isMe && cards}
+      </div>
+    </div>
+  );
+}
+
+export function EmptySeat({ seatNo, style, canSit, onSit }: { seatNo: number; style: CSSProperties; canSit: boolean; onSit: () => void }) {
+  return (
+    <div className="absolute -translate-x-1/2 -translate-y-1/2" style={style}>
+      <button
+        type="button"
+        disabled={!canSit}
+        onClick={onSit}
+        className="group flex flex-col items-center justify-center rounded-full border-[calc(var(--u)*0.25)] border-dashed border-gold-500/50 bg-black/35 text-cream/70 transition enabled:hover:border-gold-300 enabled:hover:bg-black/55 enabled:hover:text-gold-300 disabled:cursor-default"
+        style={{ width: 'calc(var(--u) * 7.4)', height: 'calc(var(--u) * 7.4)' }}
+        aria-label={canSit ? `Sit in seat ${seatNo}` : `Seat ${seatNo} is empty`}
+      >
+        <span className="font-display text-[calc(var(--u)*1.5)] leading-none">{canSit ? 'Sit' : 'Empty'}</span>
+        <span className="text-[calc(var(--u)*1)] opacity-70">Seat {seatNo}</span>
+      </button>
+    </div>
+  );
+}
