@@ -1,0 +1,40 @@
+name: Nightly database backup
+
+# A full SQL export of the D1 database, kept for 30 days as a downloadable
+# artifact on the workflow run. (D1 Time Travel also keeps 30 days of
+# point-in-time restores on Cloudflare's side; this is a second, separate copy.)
+on:
+  schedule:
+    - cron: '17 7 * * *' # 07:17 UTC daily, a quiet hour for US players
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Export D1
+        working-directory: apps/worker
+        run: |
+          stamp=$(date -u +%Y-%m-%d)
+          npx wrangler d1 export poker-haven --remote --output "../../poker-haven-$stamp.sql"
+          gzip "../../poker-haven-$stamp.sql"
+          ls -lh ../../poker-haven-*.sql.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: d1-backup-${{ github.run_id }}
+          path: poker-haven-*.sql.gz
+          retention-days: 30
+          if-no-files-found: error

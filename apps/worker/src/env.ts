@@ -1,10 +1,12 @@
 import type { TableDO } from './table-do.js';
 import type { TournamentDO } from './tournament-do.js';
+import type { HeavyDO } from './heavy-do.js';
 
 export interface Env {
   DB: D1Database;
   TABLE: DurableObjectNamespace<TableDO>;
   TOURNAMENT: DurableObjectNamespace<TournamentDO>;
+  HEAVY: DurableObjectNamespace<HeavyDO>;
   /** "1" turns on /api/v1/dev/* helpers (quick test tournaments). Never set in production. */
   DEV_TOOLS?: string;
   ASSETS: Fetcher;
@@ -25,4 +27,6 @@ export interface Env {
   GOOGLE_CLIENT_SECRET?: string;
   /** Comma-separated emails that become admins when they sign up or sign in. */
   ADMIN_EMAILS?: string;
+  /** Which deployed version is running (for /api/v1/health). */
+  CF_VERSION?: { id: string; tag: string; timestamp: string };
 }

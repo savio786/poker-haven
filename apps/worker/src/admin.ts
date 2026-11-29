@@ -3,7 +3,7 @@ import type { Env } from './env.js';
 import { audit, requireAdmin, type AppHono, type Ctx } from './http.js';
 import { notifyResults } from './notify.js';
 import { awardTournament } from './rewards.js';
-import { runDetection } from './fairness.js';
+import { scanner } from './heavy-do.js';
 import type { TournamentMeta } from './tournament-do.js';
 
 /* ---------- weekly tournament settings ---------- */
@@ -318,7 +318,7 @@ export function registerAdminRoutes(app: AppHono, ensureWeekly: (env: Env, now: 
     if (u instanceof Response) return u;
     const b = await c.req.json<{ hours?: number }>().catch(() => ({}) as { hours?: number });
     const hours = Math.min(24 * 14, Math.max(1, Number(b.hours ?? 24)));
-    const found = await runDetection(c.env, Date.now() - hours * 3_600_000);
+    const found = await scanner(c.env).detect(Date.now() - hours * 3_600_000);
     await audit(c.env, u.id, 'flags.scan', 'flags', null, { hours, found });
     return c.json({ ok: true, found });
   });

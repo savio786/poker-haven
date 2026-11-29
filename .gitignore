@@ -3,3 +3,4 @@ coverage
 .wrangler
 .dev.vars
 dist
+apps/worker/dist-check

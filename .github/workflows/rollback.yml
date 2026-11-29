@@ -1,0 +1,57 @@
+name: Rollback
+
+# Run by hand from the Actions tab if a deploy goes wrong.
+# Leave "version" empty to go back one version, or paste a version id
+# from the Cloudflare dashboard (Workers & Pages → poker-haven → Deployments).
+# This rolls back code only. Database changes are not undone (see RUNBOOK.md).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version id to roll back to (empty = the previous version)
+        required: false
+        default: ''
+      reason:
+        description: Why (shown in the Cloudflare dashboard)
+        required: true
+        default: Rollback from GitHub Actions
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      VERSION: ${{ inputs.version }}
+      REASON: ${{ inputs.reason }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: List recent versions
+        working-directory: apps/worker
+        run: npx wrangler deployments list | tail -40
+      - name: Roll back
+        working-directory: apps/worker
+        run: |
+          if [ -n "$VERSION" ]; then
+            npx wrangler rollback "$VERSION" --message "$REASON" -y
+          else
+            npx wrangler rollback --message "$REASON" -y
+          fi
+      - name: Health check
+        run: |
+          sleep 10
+          curl -fsS https://poker.sedigitaltransformation.com/api/v1/health

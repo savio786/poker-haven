@@ -8,13 +8,14 @@ import { registerMeRoutes } from './me.js';
 import { getWeekly, registerAdminRoutes, structureFrom } from './admin.js';
 import { announceRegistration, notifyResults, sendStartReminders } from './notify.js';
 import { awardTournament, ensureSeason } from './rewards.js';
-import { runDetection } from './fairness.js';
+import { scanner } from './heavy-do.js';
 import { TABLES } from './tables.js';
 import { defaultStructure, nextWeeklyStart } from './director.js';
 import type { TournamentMeta } from './tournament-do.js';
 
 export { TableDO } from './table-do.js';
 export { TournamentDO } from './tournament-do.js';
+export { HeavyDO } from './heavy-do.js';
 
 /** Tournament tables are created by their tournament: "<tournamentId>-t<number>". */
 const TOURNAMENT_TABLE = /^[a-z0-9-]{3,60}-t\d{1,4}$/;
@@ -33,6 +34,31 @@ app.use('/api/*', async (c, next) => {
 app.onError((e, c) => {
   console.error(e);
   return c.json({ error: 'server_error' }, 500);
+});
+
+/* ---------- health ---------- */
+
+/** For uptime checks: 200 if the Worker and database answer, 503 if the database doesn't. */
+app.get('/api/v1/health', async (c) => {
+  const started = Date.now();
+  let db = false;
+  try {
+    db = (await c.env.DB.prepare('SELECT 1 AS ok').first<{ ok: number }>())?.ok === 1;
+  } catch {
+    db = false;
+  }
+  const migrated = db ? !!(await c.env.DB.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'settings'`).first()) : false;
+  const body = {
+    ok: db && migrated,
+    database: db ? (migrated ? 'ok' : 'not migrated') : 'unreachable',
+    jwtSecret: !!c.env.JWT_SECRET && c.env.JWT_SECRET.length >= 32,
+    email: c.env.RESEND_API_KEY ? 'on' : 'off',
+    googleSignIn: !!(c.env.GOOGLE_CLIENT_ID && c.env.GOOGLE_CLIENT_SECRET),
+    version: c.env.CF_VERSION?.id ?? 'local',
+    ms: Date.now() - started,
+  };
+  c.header('Cache-Control', 'no-store');
+  return c.json(body, body.ok && body.jwtSecret ? 200 : 503);
 });
 
 /* ---------- auth ---------- */
@@ -273,10 +299,9 @@ async function catchUpAwards(env: Env) {
 
 /** Every 15 minutes: weekly tournament, start reminders, missed prizes. Hourly: fairness checks. */
 async function runScheduled(env: Env, cron: string, now: number) {
-  if (cron === '5 * * * *') {
-    await runDetection(env, now - 2 * 3_600_000);
-    return;
-  }
+  // One cron every 15 minutes (the free plan allows only 5 crons per account).
+  // The first run of each hour also scans the last two hours for unfair play.
+  if (new Date(now).getUTCMinutes() < 15) await scanner(env).detect(now - 2 * 3_600_000);
   await ensureWeekly(env, now);
   await sendStartReminders(env, now);
   await catchUpAwards(env);

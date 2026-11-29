@@ -1,0 +1,29 @@
+name: Uptime check
+
+# Every 30 minutes. If the site or database is down this run fails,
+# and GitHub emails you about the failed workflow.
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Health
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o health.json -w '%{http_code}' --max-time 15 https://poker.sedigitaltransformation.com/api/v1/health || true)
+            if [ "$code" = "200" ]; then cat health.json; exit 0; fi
+            echo "Attempt $i: HTTP $code"; cat health.json 2>/dev/null; echo
+            sleep 20
+          done
+          echo "::error::poker.sedigitaltransformation.com is not healthy. See RUNBOOK.md."
+          exit 1
+      - name: Home page loads
+        run: curl -fsS --max-time 15 -o /dev/null https://poker.sedigitaltransformation.com/

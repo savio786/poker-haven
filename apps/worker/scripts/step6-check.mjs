@@ -38,7 +38,7 @@ async function player(token, tid) {
       if (m.t === 'hole_cards') seat = m.seat;
       if (m.t === 'action_request' && m.seat === seat && m.legal && me === ws) {
         const l = m.legal;
-        const kind = Math.random() < 0.55 ? 'all_in' : l.canCheck ? 'check' : 'call';
+        const kind = Math.random() < 0.12 ? 'all_in' : l.canCheck ? 'check' : 'call';
         setTimeout(() => ws.send(JSON.stringify({ t: 'action', actionId: crypto.randomUUID(), handId: m.handId, kind })), 30 + Math.random() * 40);
       }
     };

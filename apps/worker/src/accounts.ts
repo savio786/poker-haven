@@ -2,7 +2,8 @@ import { signToken, verifyToken } from './auth.js';
 import { layout, sendEmail } from './email.js';
 import type { Env } from './env.js';
 import { appUrl, audit, clearSession, getCookie, issueSession, nowSec, recordIp, requireUser, type AppHono, type Ctx } from './http.js';
-import { hashPassword, passwordProblem, randomToken, sha256Hex, verifyPassword } from './passwords.js';
+import { passwordProblem, randomToken, sha256Hex } from './passwords.js';
+import { heavy } from './heavy-do.js';
 
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
 const NAME_RE = /^[A-Za-z0-9 _-]{2,20}$/;
@@ -69,7 +70,7 @@ export function registerAccountRoutes(app: AppHono) {
     const existing = await c.env.DB.prepare(`SELECT id FROM users WHERE email = ?1`).bind(email).first();
     if (existing) return c.json({ error: 'an account with that email already exists; sign in instead' }, 409);
 
-    const hash = await hashPassword(b.password!);
+    const hash = await heavy(c.env).hash(b.password!);
     const role = isAdminEmail(c.env, email) ? 'admin' : 'player';
     const guest = c.req.header('Authorization') ? await requireUser(c) : null;
     let id: string;
@@ -103,13 +104,13 @@ export function registerAccountRoutes(app: AppHono) {
     ).bind(email).first<{ id: string; display_name: string; password_hash: string | null; failed_logins: number; locked_until: number | null; banned_at: number | null; role: string }>();
     const generic = c.json({ error: 'wrong email or password' }, 401);
     if (!row) {
-      await verifyPassword('x', 'pbkdf2$100000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='); // same timing as a real check
+      await heavy(c.env).verify('x', 'pbkdf2$100000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='); // same timing as a real check
       return generic;
     }
     if (row.locked_until && row.locked_until > Date.now()) {
       return c.json({ error: `too many attempts; try again in ${Math.ceil((row.locked_until - Date.now()) / 60_000)} minutes` }, 429);
     }
-    if (!(await verifyPassword(String(b.password ?? ''), row.password_hash))) {
+    if (!(await heavy(c.env).verify(String(b.password ?? ''), row.password_hash))) {
       const fails = row.failed_logins + 1;
       await c.env.DB.prepare(`UPDATE users SET failed_logins = ?2, locked_until = ?3 WHERE id = ?1`)
         .bind(row.id, fails >= LOCK_AFTER ? 0 : fails, fails >= LOCK_AFTER ? Date.now() + LOCK_MS : null).run();
@@ -179,7 +180,7 @@ export function registerAccountRoutes(app: AppHono) {
     const userId = typeof b.token === 'string' ? await useEmailToken(c.env, b.token, 'reset') : null;
     if (!userId) return c.json({ error: 'this link has expired or was already used' }, 400);
     await c.env.DB.prepare(`UPDATE users SET password_hash = ?2, failed_logins = 0, locked_until = NULL, email_verified = 1 WHERE id = ?1`)
-      .bind(userId, await hashPassword(b.password!)).run();
+      .bind(userId, await heavy(c.env).hash(b.password!)).run();
     await audit(c.env, userId, 'password_reset', 'user', userId, null);
     return c.json({ ok: true });
   });

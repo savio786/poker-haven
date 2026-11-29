@@ -43,22 +43,15 @@ node apps/worker/scripts/bots.mjs dev-… 7                          # 7 bots re
 Open http://localhost:8787 and register from the lobby. When it starts, your table opens by itself. `POST /api/v1/dev/run-scheduler` creates next Saturday's weekly tournament straight away; in production the cron trigger does this every 15 minutes.
 ```
 
-## Deploy to Cloudflare (free plan)
+## Deploy (step 7)
 
-```bash
-cd apps/worker
-npx wrangler login
-npx wrangler d1 create poker-haven         # copy the database_id into wrangler.jsonc
-npm run db:migrate:remote                  # applies all migrations (0001-0003)
-npx wrangler secret put JWT_SECRET         # paste 64 random hex characters
-                                           # (do NOT set DEV_TOOLS in production)
-# then set APP_URL, EMAIL_FROM and ADMIN_EMAILS in wrangler.jsonc "vars" (see the comments there),
-# and add the optional secrets below.
-cd ../.. && npm run deploy                 # builds the UI, deploys Worker + UI together
-npm run smoke -w @poker-haven/worker -- https://poker-haven.<you>.workers.dev
-```
+GitHub Actions does it. Every push to `main` is tested, the D1 migrations are applied, and the result goes live at **https://poker.sedigitaltransformation.com**. A health check runs afterwards.
 
-To serve it at poker.sedigitaltransformation.com, add a custom domain for the Worker in the Cloudflare dashboard (Workers & Pages → poker-haven → Settings → Domains & Routes).
+- **DEPLOY.md:** the one-time setup, click by click (GitHub repo, Cloudflare token, secrets).
+- **RUNBOOK.md:** what to do when something breaks (rollback, database restore, bans, emails).
+- **SCALING.md:** free-plan limits in players and hands, and when to move to the $5 a month plan.
+
+Health: `GET /api/v1/health` returns `200` with `{ ok, database, jwtSecret, email, googleSignIn, version }`, or `503` if something is wrong.
 
 ## The table UI (apps/web)
 
@@ -130,7 +123,7 @@ Each email goes out once, every email has a signed unsubscribe link, and a daily
 - hand lookup with every player's cards and the deck reveal, for disputes;
 - the audit log and recent emails.
 
-**Fairness checks** run every hour (cron `5 * * * *`) and on demand. They flag:
+**Fairness checks** run at the top of every hour (on the first of the four 15-minute scheduler runs) and on demand. They flag:
 
 - players who share an IP address and sat at the same table for 3+ hands;
 - chip dumping: repeatedly folding 40%+ of your stack to the same opponent;
@@ -149,4 +142,4 @@ Flags are hints for a person to review; nothing is banned automatically.
 ## Not yet
 
 - A play-chip wallet for ring games: buy-ins are free for now. Tournaments don't need one.
-- Step 7: the deployment plan (Docker, CI/CD, scaling).
+- Banning a player doesn't drop a socket they already have open; they're locked out once it drops.

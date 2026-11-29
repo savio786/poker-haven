@@ -3,39 +3,47 @@
   "name": "poker-haven",
   "main": "src/index.ts",
   "compatibility_date": "2025-11-01",
+  // Logs and errors in the Cloudflare dashboard (Workers & Pages → poker-haven → Logs).
   "observability": { "enabled": true },
+  "upload_source_maps": true,
+  // Live at the custom domain; the workers.dev address stays on as a backup.
+  "routes": [{ "pattern": "poker.sedigitaltransformation.com", "custom_domain": true }],
+  "workers_dev": true,
+  // Lets /api/v1/health report which version is live (handy after a deploy or rollback).
+  "version_metadata": { "binding": "CF_VERSION" },
   // The React app (apps/web, built with `npm run build`) is served from here.
   "assets": { "directory": "../web/dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
   "durable_objects": {
     "bindings": [
       { "name": "TABLE", "class_name": "TableDO" },
-      { "name": "TOURNAMENT", "class_name": "TournamentDO" }
+      { "name": "TOURNAMENT", "class_name": "TournamentDO" },
+      { "name": "HEAVY", "class_name": "HeavyDO" }
     ]
   },
   // SQLite-backed Durable Objects are the kind the Workers Free plan allows.
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["TableDO"] },
-    { "tag": "v2", "new_sqlite_classes": ["TournamentDO"] }
+    { "tag": "v2", "new_sqlite_classes": ["TournamentDO"] },
+    { "tag": "v3", "new_sqlite_classes": ["HeavyDO"] }
   ],
   // Every 15 minutes: next weekly tournament, start reminders, missed prizes.
   // Hourly at :05: fairness checks (same IP, chip dumping, robot-like timing).
-  "triggers": { "crons": ["*/15 * * * *", "5 * * * *"] },
+  "triggers": { "crons": ["*/15 * * * *"] },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "poker-haven",
-      // Replace with the id printed by: npx wrangler d1 create poker-haven
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // The live database (created 2026-11-29 in East US).
+      "database_id": "207bffbc-a4fa-44ee-bb2d-056f9328b2c3",
       "migrations_dir": "migrations"
     }
   ],
+  // Public settings. Local development overrides these from .dev.vars.
+  // Secrets (JWT_SECRET, ADMIN_EMAILS, RESEND_API_KEY, EMAIL_FROM, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET)
+  // come from GitHub secrets on the first deploy, or `npx wrangler secret put NAME`. See DEPLOY.md.
   "vars": {
-    "ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:8787",
-    // Set these for production (secrets with `wrangler secret put`: RESEND_API_KEY, GOOGLE_CLIENT_SECRET, JWT_SECRET):
-    // "APP_URL": "https://poker.sedigitaltransformation.com",
-    // "EMAIL_FROM": "Poker Haven <play@sedigitaltransformation.com>",
-    // "GOOGLE_CLIENT_ID": "….apps.googleusercontent.com",
-    // "ADMIN_EMAILS": "you@example.com",
+    "APP_URL": "https://poker.sedigitaltransformation.com",
+    "ALLOWED_ORIGINS": "https://poker.sedigitaltransformation.com,http://localhost:5173,http://localhost:8787",
     "EMAIL_DAILY_CAP": "90"
   }
 }

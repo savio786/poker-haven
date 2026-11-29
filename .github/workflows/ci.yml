@@ -1,0 +1,44 @@
+name: CI
+
+# Runs on every pull request and on pushes to branches other than main
+# (main is checked by the deploy workflow before it ships).
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Test, typecheck, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Unit tests (engine, web, worker)
+        run: npm test
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Build the web app
+        run: npm run build
+      - name: Production config must not turn on dev tools
+        run: |
+          if grep -n 'DEV_TOOLS' apps/worker/wrangler.jsonc; then
+            echo "::error::DEV_TOOLS must never be set in wrangler.jsonc (it opens /dev routes in production)."
+            exit 1
+          fi
+      - name: Worker bundles cleanly
+        working-directory: apps/worker
+        run: npx wrangler deploy --dry-run --outdir dist-check
