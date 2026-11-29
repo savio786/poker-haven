@@ -17,8 +17,9 @@
     { "tag": "v1", "new_sqlite_classes": ["TableDO"] },
     { "tag": "v2", "new_sqlite_classes": ["TournamentDO"] }
   ],
-  // Every 15 minutes: make sure next Saturday's tournament exists (registration opens 7 days ahead).
-  "triggers": { "crons": ["*/15 * * * *"] },
+  // Every 15 minutes: next weekly tournament, start reminders, missed prizes.
+  // Hourly at :05: fairness checks (same IP, chip dumping, robot-like timing).
+  "triggers": { "crons": ["*/15 * * * *", "5 * * * *"] },
   "d1_databases": [
     {
       "binding": "DB",
@@ -29,6 +30,12 @@
     }
   ],
   "vars": {
-    "ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:8787"
+    "ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:8787",
+    // Set these for production (secrets with `wrangler secret put`: RESEND_API_KEY, GOOGLE_CLIENT_SECRET, JWT_SECRET):
+    // "APP_URL": "https://poker.sedigitaltransformation.com",
+    // "EMAIL_FROM": "Poker Haven <play@sedigitaltransformation.com>",
+    // "GOOGLE_CLIENT_ID": "….apps.googleusercontent.com",
+    // "ADMIN_EMAILS": "you@example.com",
+    "EMAIL_DAILY_CAP": "90"
   }
 }

@@ -56,7 +56,7 @@ export class TableDO extends DurableObject<Env> {
   override async fetch(req: Request): Promise<Response> {
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
     const tableId = req.headers.get('x-table-id')!;
-    const user: User = { id: req.headers.get('x-user-id')!, name: req.headers.get('x-user-name')! };
+    const user: User = { id: req.headers.get('x-user-id')!, name: req.headers.get('x-user-name')!, frame: req.headers.get('x-user-frame') ?? 'none' };
     const nonce = req.headers.get('x-ticket-nonce')!;
     const exp = Number(req.headers.get('x-ticket-exp'));
     let room: TableRoom;

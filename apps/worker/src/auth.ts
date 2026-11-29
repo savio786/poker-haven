@@ -26,7 +26,7 @@ async function key(secret: string): Promise<CryptoKey> {
 export interface TokenClaims {
   sub: string;
   name: string;
-  /** 'session' or 'ws' */
+  /** 'session', 'ws' (table socket), 'tws' (tournament socket) or 'oauth' (Google sign-in state) */
   typ: string;
   exp: number; // seconds
   tableId?: string;

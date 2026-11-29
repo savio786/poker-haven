@@ -31,6 +31,8 @@ import {
 export interface User {
   id: string;
   name: string;
+  /** Equipped avatar frame cosmetic ('none', 'gold', 'diamond'). */
+  frame?: string | null;
 }
 
 export interface TableConfig {
@@ -75,6 +77,7 @@ export interface SeatState {
   timeouts: number;
   /** When this player started sitting out; null while playing. */
   sittingOutSince?: number | null;
+  frame?: string | null;
 }
 
 export interface ServerMsg {
@@ -225,6 +228,7 @@ export class TableRoom {
 
   connect(user: User, now: number): Effects {
     const seat = this.seatOf(user.id);
+    if (seat && user.frame !== undefined) seat.frame = user.frame;
     if (seat && !seat.connected) {
       seat.connected = true;
       this.broadcast({ t: 'seat_update', status: 'reconnected', ...this.publicSeat(seat) });
@@ -314,6 +318,7 @@ export class TableRoom {
       seat: seatNo,
       userId: user.id,
       name: user.name,
+      frame: user.frame ?? null,
       stack: buyIn,
       sittingOut: false,
       leaving: false,
@@ -802,7 +807,7 @@ export class TableRoom {
   }
 
   private publicSeat(x: SeatState) {
-    return { seat: x.seat, userId: x.userId, name: x.name, stack: x.stack, sittingOut: x.sittingOut, connected: x.connected, leaving: x.leaving };
+    return { seat: x.seat, userId: x.userId, name: x.name, stack: x.stack, sittingOut: x.sittingOut, connected: x.connected, leaving: x.leaving, frame: x.frame ?? null };
   }
 
   private seatOf(userId: string): SeatState | undefined {

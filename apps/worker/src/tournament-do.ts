@@ -3,6 +3,8 @@ import { DEFAULT_TIMER, secureRandomInt, type TimerConfig } from '@poker-haven/e
 import { finishPlaces, planAfterHand, seatDraw, type Level, type Move } from './director.js';
 import type { Env } from './env.js';
 import type { HandReport, TableConfig, User } from './room.js';
+import { awardTournament } from './rewards.js';
+import { notifyResults } from './notify.js';
 
 /* ------------------------------------------------------------------ */
 /* Types                                                                */
@@ -222,6 +224,22 @@ export class TournamentDO extends DurableObject<Env> {
       this.markDirty(now);
       await this.save();
       return { ok: true, tableId: target.tableId };
+    });
+  }
+
+  /** Admin edits before the start (name, time, format, blind structure). */
+  async update(patch: Partial<Omit<TournamentMeta, 'id'>>): Promise<{ ok: boolean; error?: string }> {
+    return this.serial(async () => {
+      const s = await this.load();
+      if (!s) return { ok: false, error: 'unknown tournament' };
+      if (s.status !== 'registering') return { ok: false, error: 'only tournaments that have not started can be edited' };
+      const registered = Object.values(s.entries).filter((e) => e.status === 'registered').length;
+      if (patch.maxPlayers !== undefined && patch.maxPlayers < registered) return { ok: false, error: `${registered} are already registered` };
+      s.meta = { ...s.meta, ...patch, id: s.meta.id };
+      if (patch.startingStack !== undefined) for (const e of Object.values(s.entries)) e.stack = patch.startingStack;
+      this.markDirty(Date.now());
+      await this.save();
+      return { ok: true };
     });
   }
 
@@ -537,6 +555,13 @@ export class TournamentDO extends DurableObject<Env> {
     await this.env.DB.prepare(`UPDATE tournaments SET status = 'finished', finished_at = ?2 WHERE id = ?1`).bind(s.meta.id, now).run();
     await this.env.DB.prepare(`UPDATE tables SET status = 'closed', closed_at = ?2 WHERE tournament_id = ?1 AND status = 'running'`).bind(s.meta.id, now).run();
     this.broadcast({ t: 'tournament_end', standings: this.standings(20) });
+    // Prizes and result notices. If this fails, the cron picks it up (awarding runs only once either way).
+    try {
+      const r = await awardTournament(this.env, s.meta.id);
+      if (r) await notifyResults(this.env, s.meta.id, r.name, r.seasonName, r.awards);
+    } catch (e) {
+      console.error('awarding prizes failed; the cron will retry', e);
+    }
   }
 
   async cancel(reason: string): Promise<{ ok: boolean; error?: string }> {

@@ -3,3 +3,11 @@ JWT_SECRET=change-me-to-at-least-32-random-characters-please
 
 # Turns on /api/v1/dev/* test helpers locally. Never set in production.
 DEV_TOOLS=1
+APP_URL=http://localhost:8787
+# Accounts with these emails become admins when they sign up or sign in.
+ADMIN_EMAILS=admin@example.com
+# Optional locally (without it, emails are only recorded in the outbox table; see /api/v1/dev/outbox):
+# RESEND_API_KEY=re_...
+# EMAIL_FROM=Poker Haven <onboarding@resend.dev>
+# GOOGLE_CLIENT_ID=...apps.googleusercontent.com
+# GOOGLE_CLIENT_SECRET=...
