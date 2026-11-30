@@ -15,12 +15,14 @@ export function TableStage({
   width,
   now,
   onSit,
+  onRemoveBot,
 }: {
   state: TableState;
   layout: Layout;
   width: number;
   now: number;
   onSit: (seat: number) => void;
+  onRemoveBot?: (seat: number) => void;
 }) {
   const { table, hand, seats, mySeat, turn } = state;
   const felt = FELTS[useCosmetics().felt] ?? FELTS.crimson;
@@ -182,6 +184,7 @@ export function TableStage({
             style={style}
             portrait={L.portrait}
             handOver={handOver}
+            onRemoveBot={s.bot && mySeat !== null && onRemoveBot ? () => onRemoveBot(seatNo) : undefined}
             deal={{ animate: animateDeal, dx, dy, delays: [order * 90, (order + dealOrder.length) * 90] }}
           />
         );

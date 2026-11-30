@@ -14,6 +14,8 @@ export interface SeatInfo {
   leaving: boolean;
   /** Avatar frame cosmetic: 'none', 'gold' or 'diamond'. */
   frame?: string | null;
+  /** A house bot. */
+  bot?: boolean;
 }
 
 export interface HandPlayer {
@@ -196,6 +198,7 @@ export function reduce(s: TableState, m: ServerMsg, clientNow: number): TableSta
           connected: m.connected !== false,
           leaving: !!m.leaving,
           frame: m.frame ?? null,
+          bot: !!m.bot,
         };
         if (m.userId === s.me?.userId) mySeat = m.seat;
       }

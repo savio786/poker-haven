@@ -114,6 +114,17 @@ export function TableScreen({
             <button type="button" className="btn btn-dark hidden h-10 px-3 text-lg sm:block" onClick={me.sittingOut ? t.sitIn : t.sitOut}>
               {me.sittingOut ? 'Sit in' : 'Sit out'}
             </button>
+            {!isTournament && (
+              <button
+                type="button"
+                className="btn btn-dark h-10 px-3 text-lg"
+                onClick={t.addBot}
+                disabled={!state.table || Object.keys(state.seats).length >= state.table.maxSeats}
+                title="Add a computer player to the next empty seat"
+              >
+                <span aria-hidden>🤖</span><span className="hidden sm:inline"> Add bot</span>
+              </button>
+            )}
             {!isTournament && <button type="button" className="btn btn-dark h-10 px-3 text-lg" onClick={t.leave}>Leave</button>}
           </>
         )}
@@ -126,7 +137,7 @@ export function TableScreen({
 
       {/* Table */}
       <main ref={ref} className="relative z-10 flex min-h-0 flex-1 items-center justify-center px-1 pt-2">
-        {width > 0 && state.table && <TableStage state={state} layout={L} width={width} now={now} onSit={setSitAt} />}
+        {width > 0 && state.table && <TableStage state={state} layout={L} width={width} now={now} onSit={setSitAt} onRemoveBot={t.removeBot} />}
         {!state.table && <p className="font-display text-2xl text-cream/70">Joining table…</p>}
         {me?.sittingOut && (
           <div className="absolute bottom-4 left-1/2 z-20 -translate-x-1/2">

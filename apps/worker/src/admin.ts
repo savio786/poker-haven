@@ -126,7 +126,7 @@ export function registerAdminRoutes(app: AppHono, ensureWeekly: (env: Env, now: 
     const q = (sql: string, ...b: unknown[]) => c.env.DB.prepare(sql).bind(...b).first<{ n: number }>().then((r) => r?.n ?? 0);
     return c.json({
       accounts: await q(`SELECT COUNT(*) AS n FROM users WHERE is_guest = 0`),
-      guests: await q(`SELECT COUNT(*) AS n FROM users WHERE is_guest = 1`),
+      guests: await q(`SELECT COUNT(*) AS n FROM users WHERE is_guest = 1 AND is_bot = 0`),
       banned: await q(`SELECT COUNT(*) AS n FROM users WHERE banned_at IS NOT NULL`),
       openFlags: await q(`SELECT COUNT(*) AS n FROM risk_flags WHERE status = 'open'`),
       upcoming: await q(`SELECT COUNT(*) AS n FROM tournaments WHERE status IN ('registering', 'late_reg', 'running')`),

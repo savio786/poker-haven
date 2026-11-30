@@ -43,6 +43,15 @@ node apps/worker/scripts/bots.mjs dev-… 7                          # 7 bots re
 Open http://localhost:8787 and register from the lobby. When it starts, your table opens by itself. `POST /api/v1/dev/run-scheduler` creates next Saturday's weekly tournament straight away; in production the scheduler clock (a Durable Object alarm) does this every 15 minutes.
 ```
 
+## Bots (cash tables)
+
+Sit at any cash table and press **🤖 Add bot** to fill the next empty seat with a computer player. Up to 8 bots (Ace, Lucky Lou, Rocky, Maverick, Duchess, Chipper, River Rat, Professor), each with its own style from tight to loose and passive to aggressive.
+
+- Bots only see what a player in their seat would see. They estimate their chances by dealing out random cards for everything they can't see, then weigh that against the price of calling (`apps/worker/src/bot.ts`).
+- Any seated player can send a bot away with the ✕ on its seat. Bots buy back in when they run out of chips.
+- Bots never play on their own. Hands only start with at least one person playing, and the bots leave when the last person does.
+- Bots aren't allowed in tournaments. They're left out of the fairness checks and the player counts.
+
 ## Deploy (step 7)
 
 GitHub Actions does it. Every push to `main` is tested, the D1 migrations are applied, and the result goes live at **https://poker.sedigitaltransformation.com**. A health check runs afterwards.

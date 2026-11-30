@@ -23,6 +23,7 @@ import {
   type TimerConfig,
   type TurnClock,
 } from '@poker-haven/engine';
+import { BOTS, botDecision, botProfile, botThinkMs } from './bot.js';
 
 /* ------------------------------------------------------------------ */
 /* Types                                                                */
@@ -78,6 +79,8 @@ export interface SeatState {
   /** When this player started sitting out; null while playing. */
   sittingOutSince?: number | null;
   frame?: string | null;
+  /** A house bot (cash tables only). */
+  bot?: boolean;
 }
 
 export interface ServerMsg {
@@ -150,6 +153,8 @@ export interface RoomDeps {
   deck(): Card[];
   salt(): string;
   commit(deck: Card[], salt: string): Promise<string>;
+  /** Randomness for bot decisions and timing (tests pass a seeded one). */
+  random?(): number;
 }
 
 /** Sent to the tournament director after every tournament hand. */
@@ -259,6 +264,11 @@ export class TableRoom {
         }
         if (msg.t === 'sit') this.sit(user, msg.seat, msg.buyIn, now);
         else this.leave(user, now);
+        break;
+      case 'add_bot':
+      case 'remove_bot':
+        if (msg.t === 'add_bot') this.addBot(user, now);
+        else this.removeBot(user, msg.seat, now);
         break;
       case 'sit_out':
       case 'sit_in':
@@ -411,6 +421,81 @@ export class TableRoom {
     this.broadcast({ t: 'shown', handId, seat: shown.seat, cards: shown.cards, handName: shown.handName });
   }
 
+  /* ---------- bots (cash tables only) ---------- */
+
+  private rand(): number {
+    return this.deps.random ? this.deps.random() : Math.random();
+  }
+
+  private humans(): SeatState[] {
+    return Object.values(this.state.seats).filter((x) => !x.bot);
+  }
+
+  /** A seated player asks for a bot to fill the next empty seat. */
+  private addBot(user: User, now: number) {
+    const s = this.state;
+    const c = s.config;
+    if (this.tournament) return this.send(user.id, err('not_allowed', 'bots only play at cash tables'), false);
+    const me = this.seatOf(user.id);
+    if (!me || me.bot) return this.send(user.id, err('not_seated', 'take a seat first, then add bots'), false);
+    const seated = new Set(Object.values(s.seats).map((x) => x.userId));
+    const profile = BOTS.find((b) => !seated.has(b.id));
+    let seatNo = 0;
+    // Fill seats going round the table from the player, so bots spread out naturally.
+    for (let i = 1; i <= c.maxSeats; i++) {
+      const n = ((me.seat - 1 + i) % c.maxSeats) + 1;
+      if (!s.seats[n]) { seatNo = n; break; }
+    }
+    if (!profile || !seatNo) return this.send(user.id, err('table_full', 'there are no empty seats'), false);
+    const seat: SeatState = {
+      seat: seatNo,
+      userId: profile.id,
+      name: profile.name,
+      frame: null,
+      stack: c.maxBuyIn,
+      sittingOut: false,
+      leaving: false,
+      connected: true,
+      bankMs: 0,
+      timeouts: 0,
+      bot: true,
+    };
+    s.seats[seatNo] = seat;
+    this.broadcast({ t: 'seat_update', status: 'joined', ...this.publicSeat(seat) });
+    this.scheduleNextHand(now, c.nextHandDelayMs);
+  }
+
+  /** Any seated player can send a bot away (it leaves after the current hand). */
+  private removeBot(user: User, seatNo: unknown, now: number) {
+    const me = this.seatOf(user.id);
+    if (!me || me.bot) return this.send(user.id, err('not_seated', 'take a seat first'), false);
+    const seat = typeof seatNo === 'number' ? this.state.seats[seatNo] : undefined;
+    if (!seat || !seat.bot) return this.send(user.id, err('not_a_bot', 'that seat has no bot'), false);
+    this.dismissBot(seat, now);
+  }
+
+  private dismissBot(seat: SeatState, now: number) {
+    const hand = this.state.hand;
+    const inLiveHand = hand && hand.phase !== 'complete' && hand.players.some((p) => p.seat === seat.seat && !p.folded);
+    if (!inLiveHand) return this.removeSeat(seat, 'left');
+    if (seat.leaving) return;
+    seat.leaving = true;
+    this.broadcast({ t: 'seat_update', status: 'leaving', ...this.publicSeat(seat) });
+    if (hand.toAct === seat.seat) this.applyAndAnnounce(applyAction(hand, { seat: seat.seat, type: 'fold' }), now);
+  }
+
+  private botActs(seat: SeatState, now: number) {
+    const s = this.state;
+    const hand = s.hand!;
+    let next: HandState;
+    try {
+      next = applyAction(hand, botDecision(hand, botProfile(seat.userId), () => this.rand()));
+    } catch {
+      next = applyTimeout(hand); // never stall the table on a bot mistake
+    }
+    this.applyAndAnnounce(next, now);
+  }
+
   /* ---------- hand lifecycle ---------- */
 
   private eligibleSeats(): SeatState[] {
@@ -420,11 +505,16 @@ export class TableRoom {
       .sort((a, b) => a.seat - b.seat);
   }
 
+  /** Two or more players, and at least one of them a person: bots never play on their own. */
+  private canDeal(players: SeatState[]): boolean {
+    return players.length >= 2 && players.some((p) => !p.bot);
+  }
+
   private scheduleNextHand(now: number, delay: number) {
     const s = this.state;
     const running = s.hand && s.hand.phase !== 'complete';
     if (running || s.nextHandAt !== null || s.hold || s.awaitingDirector || s.closed) return;
-    if (this.eligibleSeats().length >= 2) s.nextHandAt = now + delay;
+    if (this.canDeal(this.eligibleSeats())) s.nextHandAt = now + delay;
   }
 
   private async maybeStartHand(now: number) {
@@ -434,7 +524,7 @@ export class TableRoom {
     if (s.hold || s.awaitingDirector || s.closed) return;
     if (s.hand && s.hand.phase !== 'complete') return;
     const players = this.eligibleSeats();
-    if (players.length < 2) return;
+    if (!this.canDeal(players)) return;
 
     const c = s.config;
     s.handNo += 1;
@@ -531,6 +621,8 @@ export class TableRoom {
       return;
     }
     s.clock = startTurn(seat.seat, now, s.config.timer);
+    // A bot "thinks" for a moment, then acts when this short clock runs out (see expire).
+    if (seat.bot) s.clock = { ...s.clock, deadline: now + botThinkMs(() => this.rand()) };
     const legal = viewFor(hand, seat.seat).legal;
     this.broadcast({ t: 'action_request', handId: hand.handId, seat: seat.seat, deadline: s.clock.deadline, bankMs: seat.bankMs, legal });
   }
@@ -540,6 +632,7 @@ export class TableRoom {
     const clock = s.clock!;
     const seat = s.seats[clock.seat];
     if (!seat) return;
+    if (seat.bot) return this.botActs(seat, now);
     const outcome = onDeadline(clock, seat.bankMs, now);
     if (outcome.kind === 'use_bank') {
       s.clock = outcome.clock;
@@ -593,8 +686,13 @@ export class TableRoom {
     }
     for (const seat of Object.values(s.seats)) {
       if (seat.leaving) this.removeSeat(seat, 'left');
-      else if (seat.stack === 0) this.removeSeat(seat, 'busted');
+      else if (seat.stack === 0 && seat.bot) {
+        // Bots buy back in, so there's always a game.
+        seat.stack = s.config.maxBuyIn;
+        this.broadcast({ t: 'seat_update', status: 'rebuy', ...this.publicSeat(seat) });
+      } else if (seat.stack === 0) this.removeSeat(seat, 'busted');
     }
+    if (this.humans().length === 0) for (const seat of Object.values(s.seats)) if (seat.bot) this.removeSeat(seat, 'left');
     this.scheduleNextHand(now, delay);
   }
 
@@ -763,6 +861,8 @@ export class TableRoom {
       const inLiveHand = hand && hand.phase !== 'complete' && hand.players.some((p) => p.seat === seat.seat && !p.folded);
       if (!inLiveHand) this.removeSeat(seat, 'left');
     }
+    // Bots go home when the last person leaves (so empty tables don't keep running).
+    if (this.humans().length === 0) for (const seat of Object.values(s.seats)) if (seat.bot) this.dismissBot(seat, now);
   }
 
   private removeSeat(seat: SeatState, status: 'left' | 'busted' | 'moved') {
@@ -807,7 +907,7 @@ export class TableRoom {
   }
 
   private publicSeat(x: SeatState) {
-    return { seat: x.seat, userId: x.userId, name: x.name, stack: x.stack, sittingOut: x.sittingOut, connected: x.connected, leaving: x.leaving, frame: x.frame ?? null };
+    return { seat: x.seat, userId: x.userId, name: x.name, stack: x.stack, sittingOut: x.sittingOut, connected: x.connected, leaving: x.leaving, frame: x.frame ?? null, bot: !!x.bot };
   }
 
   private seatOf(userId: string): SeatState | undefined {

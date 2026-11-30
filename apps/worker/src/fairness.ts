@@ -139,6 +139,11 @@ export async function runDetection(env: Env, since: number): Promise<{ timing: n
      WHERE ui.user_id IN (SELECT hp.user_id FROM hand_players hp JOIN hands h ON h.id = hp.hand_id WHERE h.started_at >= ?1)`,
   ).bind(since).all<{ userId: string; ipHash: string }>();
 
+  // House bots are not players: leave them out of every check.
+  const human = (id: string) => !id.startsWith('bot-');
+  timing.splice(0, timing.length, ...timing.filter((r) => human(r.userId)));
+  hp.splice(0, hp.length, ...hp.filter((r) => human(r.userId)));
+
   const hands = new Map<string, HandSummary>();
   for (const r of hp) {
     const h = hands.get(r.handId) ?? { handId: r.handId, players: [] };

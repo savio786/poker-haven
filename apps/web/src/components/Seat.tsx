@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { HandPlayer, SeatInfo, Turn } from '../state/table';
 import { chips } from '../state/table';
-import { Avatar } from './art';
+import { Avatar, BotAvatar } from './art';
 import { PlayingCard } from './PlayingCard';
 import { FRAMES } from '../lib/me';
 
@@ -35,9 +35,11 @@ export interface SeatProps {
   deal: { animate: boolean; dx: number; dy: number; delays: [number, number] };
   portrait: boolean;
   handOver: boolean;
+  /** Shown on bots when the viewer is seated: sends the bot away. */
+  onRemoveBot?: () => void;
 }
 
-export function Seat({ seat, player, isMe, turn, now, style, deal, portrait, handOver }: SeatProps) {
+export function Seat({ seat, player, isMe, turn, now, style, deal, portrait, handOver, onRemoveBot }: SeatProps) {
   const myTurn = turn?.seat === seat.seat;
   const folded = !!player?.folded;
   const label = player?.lastAction && !handOver ? ACTION_LABEL[player.lastAction.kind] : undefined;
@@ -77,8 +79,20 @@ export function Seat({ seat, player, isMe, turn, now, style, deal, portrait, han
           style={{ width: 'calc(var(--u) * 7.4)', height: 'calc(var(--u) * 7.4)' }}
         >
           <div className={`h-full w-full overflow-hidden rounded-full transition-opacity ${folded || seat.sittingOut ? 'opacity-40' : ''}`}>
-            <Avatar userId={seat.userId} name={seat.name} />
+            {seat.bot ? <BotAvatar userId={seat.userId} /> : <Avatar userId={seat.userId} name={seat.name} />}
           </div>
+          {seat.bot && onRemoveBot && (
+            <button
+              type="button"
+              onClick={onRemoveBot}
+              className="absolute -right-[10%] -top-[6%] z-20 flex items-center justify-center rounded-full border border-gold-600 bg-black/85 text-cream/80 hover:bg-wine-700 hover:text-white"
+              style={{ width: 'calc(var(--u) * 2.4)', height: 'calc(var(--u) * 2.4)', fontSize: 'calc(var(--u) * 1.3)' }}
+              aria-label={`Send ${seat.name} away`}
+              title="Send this bot away"
+            >
+              ✕
+            </button>
+          )}
           {myTurn && turn && <TimerRing turn={turn} now={now} />}
           {!seat.connected && (
             <span className="absolute -bottom-[2%] -right-[12%] z-20 rounded-full bg-black/85 px-[calc(var(--u)*0.6)] text-[calc(var(--u)*1.05)] text-gold-300" title="Disconnected">
@@ -95,7 +109,10 @@ export function Seat({ seat, player, isMe, turn, now, style, deal, portrait, han
           className={`relative z-10 -mt-[calc(var(--u)*0.9)] flex flex-col items-center rounded-[calc(var(--u)*1)] border border-gold-700/80 bg-gradient-to-b from-wine-800/95 to-wine-950/95 px-[calc(var(--u)*1.1)] py-[calc(var(--u)*0.3)] shadow-[0_3px_10px_rgba(0,0,0,0.7)] ${isMe ? 'ring-1 ring-gold-400/70' : ''}`}
           style={{ minWidth: 'calc(var(--u) * 10)' }}
         >
-          <span className="max-w-[calc(var(--u)*11)] truncate text-[calc(var(--u)*1.35)] leading-tight text-cream/90">{seat.name}</span>
+          <span className="max-w-[calc(var(--u)*11)] truncate text-[calc(var(--u)*1.35)] leading-tight text-cream/90">
+            {seat.bot ? seat.name.replace(/ \(bot\)$/, '') : seat.name}
+            {seat.bot && <span className="ml-[calc(var(--u)*0.4)] rounded bg-gold-500/25 px-[calc(var(--u)*0.4)] text-[calc(var(--u)*1)] font-semibold text-gold-300">BOT</span>}
+          </span>
           <span className="font-display text-[calc(var(--u)*1.8)] leading-tight text-gold-300">
             {player?.allIn && !handOver ? 'ALL-IN' : chips(player ? player.stack : seat.stack)}
           </span>

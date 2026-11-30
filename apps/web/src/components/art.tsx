@@ -235,3 +235,47 @@ export function Avatar({ userId, name }: { userId: string; name: string }) {
     </svg>
   );
 }
+
+/* ---------- House bots: a friendly robot face, tinted per bot ---------- */
+
+const BOT_TINTS: [string, string][] = [
+  ['#3b82f6', '#1e3a8a'], ['#10b981', '#065f46'], ['#f59e0b', '#92400e'], ['#a855f7', '#581c87'],
+  ['#ef4444', '#7f1d1d'], ['#14b8a6', '#134e4a'], ['#64748b', '#1e293b'], ['#ec4899', '#831843'],
+];
+
+export function BotAvatar({ userId }: { userId: string }) {
+  const n = Math.max(0, (parseInt(userId.replace(/\D/g, ''), 10) || 1) - 1) % BOT_TINTS.length;
+  const [a, b] = BOT_TINTS[n]!;
+  const id = `bot-${n}`;
+  return (
+    <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden>
+      <defs>
+        <linearGradient id={`${id}-bg`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor={a} />
+          <stop offset="1" stopColor={b} />
+        </linearGradient>
+        <linearGradient id={`${id}-head`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#f4f1ea" />
+          <stop offset="1" stopColor="#c9c3b6" />
+        </linearGradient>
+      </defs>
+      <circle cx="50" cy="50" r="50" fill={`url(#${id}-bg)`} />
+      {/* antenna */}
+      <line x1="50" y1="14" x2="50" y2="26" stroke="#e9e4da" strokeWidth="3" strokeLinecap="round" />
+      <circle cx="50" cy="12" r="4.5" fill="#f8dd94" />
+      {/* ears */}
+      <rect x="15" y="43" width="9" height="18" rx="4" fill="#bdb6a8" />
+      <rect x="76" y="43" width="9" height="18" rx="4" fill="#bdb6a8" />
+      {/* head */}
+      <rect x="22" y="26" width="56" height="50" rx="16" fill={`url(#${id}-head)`} />
+      {/* visor */}
+      <rect x="29" y="37" width="42" height="20" rx="10" fill="#1b1020" />
+      <circle cx="40" cy="47" r="5" fill={a} />
+      <circle cx="60" cy="47" r="5" fill={a} />
+      <circle cx="41.5" cy="45.5" r="1.6" fill="#fff" opacity="0.9" />
+      <circle cx="61.5" cy="45.5" r="1.6" fill="#fff" opacity="0.9" />
+      {/* smile */}
+      <path d="M40 65 Q50 71 60 65" fill="none" stroke="#5b5348" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
