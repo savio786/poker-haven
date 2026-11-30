@@ -52,3 +52,12 @@ describe('chip dumping', () => {
     expect(dumpFindings([dump('1'), dump('2'), small, showdown, small])).toEqual([]);
   });
 });
+
+import { nextQuarterHour } from '../src/clock-time.js';
+describe('scheduler clock', () => {
+  it('books the next run on the next quarter hour', () => {
+    const t = Date.UTC(2026, 10, 29, 10, 7, 30);
+    expect(new Date(nextQuarterHour(t)).toISOString()).toBe('2026-11-29T10:15:00.000Z');
+    expect(new Date(nextQuarterHour(Date.UTC(2026, 10, 29, 10, 15))).toISOString()).toBe('2026-11-29T10:30:00.000Z');
+  });
+});

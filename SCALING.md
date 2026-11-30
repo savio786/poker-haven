@@ -24,7 +24,7 @@ These are Cloudflare's daily free allowances. They reset at 00:00 UTC.
 | D1 rows written | 100,000 a day | About 25–40 rows per hand (the hand, its players, its actions), so roughly **2,500–4,000 hands a day**. |
 | D1 rows read | 5 million a day | Leaderboards and profiles. Unlikely to be the limit. |
 | D1 storage | 5 GB | Roughly 5–10 million hands. |
-| Cron triggers | 5 per account | This app uses **one**: every 15 minutes. Your other Workers share the same five. |
+| Cron triggers | 5 per account | This app uses **none**. Your other Workers already use all five, so a Durable Object alarm runs the scheduler every 15 minutes instead. |
 
 ### What that means in players
 
@@ -61,7 +61,7 @@ If the game outgrows the paid plan:
 The original spec assumed one long-running Node server with Redis for shared state and BullMQ for jobs. Here:
 
 - **Shared state:** each Durable Object is the single source of truth for one table or tournament, so there's nothing to keep in sync, and no Redis.
-- **Scheduled jobs:** Durable Object alarms run the turn clocks and blind levels, and one cron runs the weekly scheduler. There's no job queue.
+- **Scheduled jobs:** Durable Object alarms run the turn clocks and blind levels, and one more alarm runs the weekly scheduler every 15 minutes. There's no job queue.
 - **Scaling and failover:** Cloudflare runs the code on its network and restarts objects on healthy machines. A table that moves picks up from its last saved state, and players' sockets reconnect.
 
 A Docker setup would add a server to patch, a database to back up and a bill, with nothing gained at this size. If you ever leave Cloudflare, the poker engine (`packages/engine`) is plain TypeScript with no dependencies and runs anywhere Node runs.

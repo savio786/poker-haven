@@ -40,7 +40,7 @@ curl -X POST localhost:8787/api/v1/dev/tournaments -H 'content-type: application
 node apps/worker/scripts/bots.mjs dev-… 7                          # 7 bots register and play
 ```
 
-Open http://localhost:8787 and register from the lobby. When it starts, your table opens by itself. `POST /api/v1/dev/run-scheduler` creates next Saturday's weekly tournament straight away; in production the cron trigger does this every 15 minutes.
+Open http://localhost:8787 and register from the lobby. When it starts, your table opens by itself. `POST /api/v1/dev/run-scheduler` creates next Saturday's weekly tournament straight away; in production the scheduler clock (a Durable Object alarm) does this every 15 minutes.
 ```
 
 ## Deploy (step 7)
@@ -75,7 +75,7 @@ Health: `GET /api/v1/health` returns `200` with `{ ok, database, jwtSecret, emai
 
 ## The weekly tournament (step 5)
 
-- **Schedule:** a cron trigger every 15 minutes makes sure next Saturday's "Saturday Night Haven" exists, starting at 8 PM America/New_York; daylight saving is handled. Registration opens 7 days before.
+- **Schedule:** a scheduler clock (a Durable Object alarm, so it needs no cron slot) runs every 15 minutes and makes sure next Saturday's "Saturday Night Haven" exists, starting at 8 PM America/New_York; daylight saving is handled. Registration opens 7 days before.
 - **The director:** each tournament has its own `TournamentDO`, which runs:
   - registration, unregistration, and late registration through level 6;
   - the blind clock: 10-minute levels, a big-blind ante from level 5, a 5-minute break every 6 levels, and each player's time bank topped up every level;
@@ -97,7 +97,7 @@ Health: `GET /api/v1/health` returns `200` with `{ ok, database, jwtSecret, emai
 
 **Accounts.** Email and password (PBKDF2-SHA256, 100k iterations), 18+ confirmation, email verification and password-reset links (single use; only their hash is stored), and a 15-minute lock after 5 wrong passwords. Guests can add an email later and keep their id, results and badges. Google sign-in switches on when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set. Accounts listed in `ADMIN_EMAILS` become admins.
 
-**Prizes and seasons.** When a tournament ends, players get points and badges, awarded exactly once (a cron retries if anything fails):
+**Prizes and seasons.** When a tournament ends, players get points and badges, awarded exactly once (the scheduler retries if anything fails):
 
 - **Points:** 5 for taking part, plus 100 × √(players ÷ place) for the top 15% (at least the top 3), so bigger fields are worth more.
 - **Badges:** Champion, Final Table, Top 10%, First Shuffle, Knockout Artist (3+ knockouts) and Saturday Regular (5 events in a season).

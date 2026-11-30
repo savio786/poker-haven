@@ -9,7 +9,7 @@ import { registerMeRoutes } from './me.js';
 import { getWeekly, registerAdminRoutes, structureFrom } from './admin.js';
 import { announceRegistration, notifyResults, sendStartReminders } from './notify.js';
 import { awardTournament, ensureSeason } from './rewards.js';
-import { scanner } from './heavy-do.js';
+import { clock, scanner } from './heavy-do.js';
 import { TABLES } from './tables.js';
 import { defaultStructure, nextWeeklyStart } from './director.js';
 import type { TournamentMeta } from './tournament-do.js';
@@ -27,7 +27,13 @@ const app = new Hono<App>();
 
 const TICKET_SECONDS = 30;
 
+// Make sure the scheduler clock is running (once per Worker instance; the alarm keeps itself going).
+let clockChecked = false;
 app.use('/api/*', async (c, next) => {
+  if (!clockChecked) {
+    clockChecked = true;
+    c.executionCtx.waitUntil(clock(c.env).ensureClock().catch((e) => { clockChecked = false; console.error('clock', e); }));
+  }
   const allowed = (c.env.ALLOWED_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   return cors({ origin: (o) => (allowed.includes(o) ? o : null), credentials: true })(c, next);
 });
@@ -300,8 +306,8 @@ async function catchUpAwards(env: Env) {
 }
 
 /** Every 15 minutes: weekly tournament, start reminders, missed prizes. Hourly: fairness checks. */
-async function runScheduled(env: Env, cron: string, now: number) {
-  // One cron every 15 minutes (the free plan allows only 5 crons per account).
+export async function runScheduled(env: Env, _source: string, now: number) {
+  // Runs every 15 minutes from the clock alarm (see heavy-do.ts), or from a cron if one is set.
   // The first run of each hour also scans the last two hours for unfair play.
   if (new Date(now).getUTCMinutes() < 15) await scanner(env).detect(now - 2 * 3_600_000);
   await ensureWeekly(env, now);

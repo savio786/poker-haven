@@ -86,6 +86,14 @@ The game uses play chips only, with no money involved. The worst outcome of chea
 3. **Failed with a domain error:** the `EMAIL_FROM` domain must be verified in Resend (**Domains**, with the DNS records added in Cloudflare).
 4. Players can turn email off in their profile, and every email has an unsubscribe link. A missing email may simply be someone's choice.
 
+## The weekly tournament wasn't created
+
+The scheduler runs from a Durable Object alarm every 15 minutes. It books its next run itself, and any API request (including the 30-minute uptime check) restarts it if it ever stopped. If next week's tournament is missing:
+
+1. Open **Admin → Weekly settings** and check the weekly tournament is turned on.
+2. Open https://poker.sedigitaltransformation.com/api/v1/health once. That restarts the clock if it had stopped, and the tournament appears within a few seconds.
+3. Look in **Logs** for errors mentioning `clock`.
+
 ## The free plan's daily limits were hit
 
 Symptoms:

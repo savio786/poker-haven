@@ -30,7 +30,9 @@
   ],
   // Every 15 minutes: next weekly tournament, start reminders, missed prizes.
   // Hourly at :05: fairness checks (same IP, chip dumping, robot-like timing).
-  "triggers": { "crons": ["*/15 * * * *"] },
+  // No cron: the free plan allows 5 per account and other Workers use them. A Durable Object alarm
+  // runs the scheduler every 15 minutes instead (HeavyDO "clock", see src/heavy-do.ts).
+  "triggers": { "crons": [] },
   "d1_databases": [
     {
       "binding": "DB",
