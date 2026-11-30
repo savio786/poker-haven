@@ -279,3 +279,88 @@ export function BotAvatar({ userId }: { userId: string }) {
     </svg>
   );
 }
+
+/* ---------- The casino lounge behind the table (an original scene) ---------- */
+
+export const CasinoBackdrop = memo(function CasinoBackdrop() {
+  // Soft out-of-focus lights, placed with a fixed pattern so they don't jump between renders.
+  const bokeh = Array.from({ length: 46 }, (_, i) => ({
+    x: (i * 337 + 90) % 1600,
+    y: 120 + ((i * 151) % 520),
+    r: 6 + ((i * 7) % 22),
+    c: ['#ffcf7a', '#ff5c7a', '#6fa8ff', '#ffe9b8', '#b18cff'][i % 5]!,
+    o: 0.08 + ((i * 13) % 10) / 70,
+  }));
+  return (
+    <svg className="absolute inset-0 h-full w-full" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden>
+      <defs>
+        <radialGradient id="cb-room" cx="0.5" cy="0.25" r="0.85">
+          <stop offset="0" stopColor="#2a1d4a" />
+          <stop offset="0.45" stopColor="#14102c" />
+          <stop offset="1" stopColor="#06050f" />
+        </radialGradient>
+        <linearGradient id="cb-ring" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#f6c56b" stopOpacity="0" />
+          <stop offset="0.5" stopColor="#ffe3a3" />
+          <stop offset="1" stopColor="#f6c56b" stopOpacity="0" />
+        </linearGradient>
+        <radialGradient id="cb-blue" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="#3d6bff" stopOpacity="0.55" />
+          <stop offset="1" stopColor="#3d6bff" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="cb-red" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="#ff2a55" stopOpacity="0.5" />
+          <stop offset="1" stopColor="#ff2a55" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="cb-spot" cx="0.5" cy="0" r="0.9">
+          <stop offset="0" stopColor="#ffe6b0" stopOpacity="0.32" />
+          <stop offset="1" stopColor="#ffe6b0" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="cb-floor" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#07060f" stopOpacity="0" />
+          <stop offset="0.4" stopColor="#07060f" stopOpacity="0.85" />
+          <stop offset="1" stopColor="#030208" />
+        </linearGradient>
+        <linearGradient id="cb-pillar" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#0c0a1c" />
+          <stop offset="0.5" stopColor="#241a3c" />
+          <stop offset="1" stopColor="#0c0a1c" />
+        </linearGradient>
+        <filter id="cb-blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6" /></filter>
+        <filter id="cb-soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" /></filter>
+      </defs>
+      <rect width="1600" height="900" fill="url(#cb-room)" />
+
+      {/* Ceiling: concentric light rings over the table */}
+      {[0, 1, 2, 3].map((i) => (
+        <ellipse key={i} cx="800" cy={70 + i * 14} rx={760 - i * 150} ry={120 - i * 22} fill="none" stroke="url(#cb-ring)" strokeWidth={i === 0 ? 5 : 3} opacity={0.75 - i * 0.12} />
+      ))}
+      {[0, 1, 2, 3].map((i) => (
+        <ellipse key={`g${i}`} cx="800" cy={70 + i * 14} rx={760 - i * 150} ry={120 - i * 22} fill="none" stroke="#ffd98a" strokeWidth="14" opacity="0.12" filter="url(#cb-blur)" />
+      ))}
+      <ellipse cx="800" cy="40" rx="900" ry="420" fill="url(#cb-spot)" />
+
+      {/* Side walls: tall panels with neon edges, blue on the left, red on the right */}
+      {[90, 330, 1270, 1510].map((x, i) => (
+        <g key={x}>
+          <rect x={x - 45} y="150" width="90" height="750" fill="url(#cb-pillar)" />
+          <rect x={x - 45} y="150" width="3" height="750" fill={i < 2 ? '#6f95ff' : '#ff5c7a'} opacity="0.55" filter="url(#cb-soft)" />
+          <rect x={x + 42} y="150" width="3" height="750" fill={i < 2 ? '#6f95ff' : '#ff5c7a'} opacity="0.55" filter="url(#cb-soft)" />
+        </g>
+      ))}
+      <ellipse cx="200" cy="420" rx="320" ry="360" fill="url(#cb-blue)" />
+      <ellipse cx="1400" cy="420" rx="320" ry="360" fill="url(#cb-red)" />
+
+      {/* Distant lounge: a row of warm lamps and screens, out of focus */}
+      {[470, 610, 990, 1130].map((x) => (
+        <rect key={x} x={x - 50} y="300" width="100" height="60" rx="6" fill="#3a5bd6" opacity="0.22" filter="url(#cb-soft)" />
+      ))}
+      {bokeh.map((b, i) => (
+        <circle key={i} cx={b.x} cy={b.y} r={b.r} fill={b.c} opacity={b.o} filter="url(#cb-soft)" />
+      ))}
+
+      {/* Floor fading into the dark under the table */}
+      <rect x="0" y="380" width="1600" height="520" fill="url(#cb-floor)" />
+    </svg>
+  );
+});

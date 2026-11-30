@@ -24,7 +24,7 @@ export function registerMeRoutes(app: AppHono) {
       c.env.DB.prepare(`SELECT COUNT(*) AS n FROM notifications WHERE user_id = ?1 AND channel = 'in_app' AND read_at IS NULL`).bind(u.id).first<{ n: number }>(),
     ]);
     const cosmetics = cos.results.map((x) => ({ ...x, owned: !!x.owned || DEFAULT_COSMETICS.includes(x.id), equipped: !!x.equipped }));
-    const equipped: Record<string, string> = { card_back: 'crimson', table_felt: 'crimson', chip_set: 'none' };
+    const equipped: Record<string, string> = { card_back: 'crimson', table_felt: 'casino', chip_set: 'none' };
     for (const x of cosmetics) if (x.equipped) equipped[x.kind] = x.asset_key;
     return c.json({
       user: u,

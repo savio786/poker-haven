@@ -4,7 +4,7 @@ import type { Env } from './env.js';
 /* Rules (pure)                                                         */
 /* ------------------------------------------------------------------ */
 
-export const DEFAULT_COSMETICS = ['back-crimson', 'felt-crimson', 'frame-none'];
+export const DEFAULT_COSMETICS = ['back-crimson', 'felt-casino', 'felt-crimson', 'frame-none'];
 
 /** Cosmetics each badge unlocks. */
 export const BADGE_UNLOCKS: Record<string, string[]> = {

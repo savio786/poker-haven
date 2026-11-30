@@ -1,7 +1,7 @@
 import type { Card } from '@poker-haven/engine';
 import type { TableState } from '../state/table';
 import { chips } from '../state/table';
-import { ChipStack, Dealer } from './art';
+import { ChipStack } from './art';
 import { betPoint, buttonPoint, dealerPoint, seatPoint, type Layout } from './geometry';
 import { PlayingCard } from './PlayingCard';
 import { FELTS, useCosmetics } from '../lib/me';
@@ -25,7 +25,7 @@ export function TableStage({
   onRemoveBot?: (seat: number) => void;
 }) {
   const { table, hand, seats, mySeat, turn } = state;
-  const felt = FELTS[useCosmetics().felt] ?? FELTS.crimson;
+  const felt = FELTS[useCosmetics().felt] ?? FELTS.casino;
   if (!table) return null;
   const n = table.maxSeats;
   const anchor = mySeat ?? 1;
@@ -61,22 +61,52 @@ export function TableStage({
 
   return (
     <div className="stage relative select-none" style={{ width, height, ['--u' as string]: `${width / L.unitsWide}px` }}>
-      {/* Dealer, behind the rail */}
-      <Dealer className="absolute -translate-x-1/2" style={{ left: `${dealerX}%`, top: `calc(var(--u) * ${L.portrait ? -1 : -1.5})`, width: `calc(var(--u) * ${L.portrait ? 13 : 12})` }} />
-
-      {/* Rail and felt */}
-      <div
-        className="absolute rounded-[50%] shadow-[0_18px_40px_rgba(0,0,0,0.75)]"
+      {/* Dealer, standing behind the rail with her hands resting on it */}
+      <img
+        src="/dealer.webp"
+        alt="Dealer"
+        draggable={false}
+        className="pointer-events-none absolute -translate-x-1/2 drop-shadow-[0_10px_18px_rgba(0,0,0,0.6)]"
         style={{
-          left: `${L.felt.left - 2.2}%`, right: `${L.felt.right - 2.2}%`, top: `${L.felt.top - 3.2}%`, bottom: `${L.felt.bottom - 3.2}%`,
-          background: 'linear-gradient(180deg, #f3cf86 0%, #b88232 35%, #f0c46e 55%, #8a5a1c 100%)',
+          left: `${dealerX}%`,
+          bottom: `${100 - (L.felt.top - 2.5)}%`,
+          width: `calc(var(--u) * ${L.portrait ? 19 : 19})`,
+        }}
+      />
+
+      {/* Rail: dark polished wood with a gold edge, studs and a string of lights */}
+      <div
+        className="absolute rounded-[50%] shadow-[0_22px_50px_rgba(0,0,0,0.85)]"
+        style={{
+          left: `${L.felt.left - 4.2}%`, right: `${L.felt.right - 4.2}%`, top: `${L.felt.top - 6.8}%`, bottom: `${L.felt.bottom - 6.8}%`,
+          background: 'linear-gradient(180deg, #e9bf6c 0%, #8a5a1c 45%, #d9a54a 70%, #5a3a12 100%)',
         }}
       />
       <div
         className="absolute rounded-[50%]"
         style={{
-          left: `${L.felt.left - 0.9}%`, right: `${L.felt.right - 0.9}%`, top: `${L.felt.top - 1.3}%`, bottom: `${L.felt.bottom - 1.3}%`,
-          background: 'linear-gradient(180deg, #3b0d18, #1d0409)',
+          left: `${L.felt.left - 3.8}%`, right: `${L.felt.right - 3.8}%`, top: `${L.felt.top - 6.2}%`, bottom: `${L.felt.bottom - 6.2}%`,
+          background: 'radial-gradient(ellipse at 50% 30%, #5a2614 0%, #3a160b 45%, #1e0905 80%, #120502 100%)',
+          boxShadow: 'inset 0 calc(var(--u) * 0.6) calc(var(--u) * 1.2) rgba(255,210,150,0.18), inset 0 calc(var(--u) * -0.8) calc(var(--u) * 1.4) rgba(0,0,0,0.7)',
+        }}
+      />
+      <svg
+        className="pointer-events-none absolute"
+        style={{ left: `${L.felt.left - 3.8}%`, right: `${L.felt.right - 3.8}%`, top: `${L.felt.top - 6.2}%`, bottom: `${L.felt.bottom - 6.2}%`, width: `${100 - (L.felt.left - 3.8) - (L.felt.right - 3.8)}%`, height: `${100 - (L.felt.top - 6.2) - (L.felt.bottom - 6.2)}%` }}
+        viewBox="0 0 1000 1000"
+        preserveAspectRatio="none"
+        aria-hidden
+      >
+        {/* small warm bulbs all the way round the outer rail */}
+        <ellipse cx="500" cy="500" rx="488" ry="484" fill="none" stroke="#fff1c9" strokeWidth="4" strokeLinecap="round" strokeDasharray="0 22" vectorEffect="non-scaling-stroke" style={{ filter: 'drop-shadow(0 0 2px #ffd77a)' }} />
+        {/* gold studs on the padded inner rail */}
+        <ellipse cx="500" cy="500" rx="465" ry="440" fill="none" stroke="#e8b54f" strokeWidth="9" strokeLinecap="round" strokeDasharray="0 150" opacity="0.9" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <div
+        className="absolute rounded-[50%]"
+        style={{
+          left: `${L.felt.left - 0.6}%`, right: `${L.felt.right - 0.6}%`, top: `${L.felt.top - 1.0}%`, bottom: `${L.felt.bottom - 1.0}%`,
+          background: 'linear-gradient(180deg, #f3cf86, #9a6a24)',
         }}
       />
       <div
@@ -84,14 +114,14 @@ export function TableStage({
         style={{
           left: `${L.felt.left}%`, right: `${L.felt.right}%`, top: `${L.felt.top}%`, bottom: `${L.felt.bottom}%`,
           background: felt,
-          boxShadow: 'inset 0 0 calc(var(--u) * 4) rgba(0,0,0,0.65)',
+          boxShadow: 'inset 0 0 calc(var(--u) * 4) rgba(0,0,0,0.6)',
         }}
       >
-        <div className="absolute inset-[7%] rounded-[50%] border-[calc(var(--u)*0.18)] border-gold-400/25" />
+        <div className="absolute inset-[6%] rounded-[50%] border-[calc(var(--u)*0.18)] border-gold-300/30" />
       </div>
       {/* Printed on the felt */}
       {!message && (
-        <div className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-center font-display text-[calc(var(--u)*2.6)] leading-none text-[#ff9fb0]/25" style={{ left: `${L.message.x}%`, top: `${L.message.y}%` }}>
+        <div className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-center font-display text-[calc(var(--u)*2.6)] leading-none text-black/25" style={{ left: `${L.message.x}%`, top: `${L.message.y}%` }}>
           POKER HAVEN
         </div>
       )}

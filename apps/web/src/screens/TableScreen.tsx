@@ -4,7 +4,7 @@ import { setSoundEnabled, soundEnabled, unlockAudio } from '../lib/sound';
 import { useTable } from '../state/useTable';
 import { chips } from '../state/table';
 import { ActionBar } from '../components/ActionBar';
-import { Backdrop, Logo } from '../components/art';
+import { CasinoBackdrop, Logo } from '../components/art';
 import { LANDSCAPE, PORTRAIT } from '../components/geometry';
 import { BuyInDialog, HistoryPanel, Toast } from '../components/Panels';
 import { TableStage } from '../components/TableStage';
@@ -80,7 +80,7 @@ export function TableScreen({
 
   return (
     <div className="relative flex h-full flex-col overflow-hidden" onPointerDown={unlockAudio}>
-      <Backdrop />
+      <CasinoBackdrop />
       {/* Top bar */}
       <header className="relative z-20 flex items-center gap-2 border-b-2 border-gold-500/70 bg-gradient-to-b from-[#3a0812] to-[#24050c] px-2 py-1.5 sm:px-4">
         <button type="button" onClick={onExit} className="btn btn-dark h-10 w-10 shrink-0 rounded-full text-xl" aria-label="Back to lobby">«</button>

@@ -21,24 +21,25 @@ export const LANDSCAPE: Layout = {
   portrait: false,
   unitsWide: 100,
   aspect: 16 / 9,
-  seat: { cx: 50, cy: 50, rx: 44, ry: 36 },
-  bet: { cx: 50, cy: 49, rx: 28.5, ry: 21 },
-  felt: { left: 8, right: 8, top: 15, bottom: 13 },
-  board: { x: 50, y: 47 },
-  pot: { x: 50, y: 32.5 },
-  message: { x: 50, y: 62 },
+  // A wide, low table with room above it for the dealer.
+  seat: { cx: 50, cy: 58, rx: 44, ry: 33 },
+  bet: { cx: 50, cy: 58.5, rx: 29, ry: 16.5 },
+  felt: { left: 9, right: 9, top: 31, bottom: 10 },
+  board: { x: 50, y: 57 },
+  pot: { x: 50, y: 44 },
+  message: { x: 50, y: 70 },
 };
 
 export const PORTRAIT: Layout = {
   portrait: true,
   unitsWide: 58,
   aspect: 10 / 16,
-  seat: { cx: 50, cy: 49, rx: 39, ry: 38 },
-  bet: { cx: 50, cy: 49, rx: 24, ry: 26 },
-  felt: { left: 12, right: 12, top: 13, bottom: 13 },
-  board: { x: 50, y: 48 },
-  pot: { x: 50, y: 39 },
-  message: { x: 50, y: 57 },
+  seat: { cx: 50, cy: 58, rx: 39, ry: 33 },
+  bet: { cx: 50, cy: 58, rx: 24, ry: 22 },
+  felt: { left: 12, right: 12, top: 27, bottom: 9 },
+  board: { x: 50, y: 57 },
+  pot: { x: 50, y: 48 },
+  message: { x: 50, y: 65 },
 };
 
 const rad = (d: number) => (d * Math.PI) / 180;
