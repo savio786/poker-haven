@@ -76,7 +76,7 @@ export function Seat({ seat, player, isMe, turn, now, style, deal, portrait, han
         {!isMe && cards}
         <div
           className={`relative rounded-full border-[calc(var(--u)*0.3)] ${myTurn ? 'border-gold-300' : 'border-gold-700'} bg-wine-900 shadow-[0_4px_14px_rgba(0,0,0,0.7)] ${won ? 'win-glow' : FRAMES[seat.frame ?? 'none'] ?? ''}`}
-          style={{ width: 'calc(var(--u) * 7.4)', height: 'calc(var(--u) * 7.4)' }}
+          style={{ width: `calc(var(--u) * ${isMe ? 9.4 : 8.6})`, height: `calc(var(--u) * ${isMe ? 9.4 : 8.6})` }}
         >
           <div className={`h-full w-full overflow-hidden rounded-full transition-opacity ${folded || seat.sittingOut ? 'opacity-40' : ''}`}>
             {seat.bot ? <BotAvatar userId={seat.userId} /> : <Avatar userId={seat.userId} name={seat.name} />}
@@ -106,14 +106,14 @@ export function Seat({ seat, player, isMe, turn, now, style, deal, portrait, han
           )}
         </div>
         <div
-          className={`relative z-10 -mt-[calc(var(--u)*0.9)] flex flex-col items-center rounded-[calc(var(--u)*1)] border border-gold-700/80 bg-gradient-to-b from-wine-800/95 to-wine-950/95 px-[calc(var(--u)*1.1)] py-[calc(var(--u)*0.3)] shadow-[0_3px_10px_rgba(0,0,0,0.7)] ${isMe ? 'ring-1 ring-gold-400/70' : ''}`}
-          style={{ minWidth: 'calc(var(--u) * 10)' }}
+          className={`relative z-10 -mt-[calc(var(--u)*1.1)] flex flex-col items-center rounded-full bg-black/70 px-[calc(var(--u)*1.2)] py-[calc(var(--u)*0.15)] shadow-[0_2px_8px_rgba(0,0,0,0.6)] backdrop-blur-[2px] ${isMe ? 'ring-1 ring-gold-400/60' : ''}`}
+          style={{ minWidth: 'calc(var(--u) * 9)' }}
         >
-          <span className="max-w-[calc(var(--u)*11)] truncate text-[calc(var(--u)*1.35)] leading-tight text-cream/90">
+          <span className="max-w-[calc(var(--u)*11)] truncate text-[calc(var(--u)*1.3)] leading-tight text-cream/80">
             {seat.bot ? seat.name.replace(/ \(bot\)$/, '') : seat.name}
             {seat.bot && <span className="ml-[calc(var(--u)*0.4)] rounded bg-gold-500/25 px-[calc(var(--u)*0.4)] text-[calc(var(--u)*1)] font-semibold text-gold-300">BOT</span>}
           </span>
-          <span className="font-display text-[calc(var(--u)*1.8)] leading-tight text-gold-300">
+          <span className="font-display text-[calc(var(--u)*1.9)] leading-tight text-white">
             {player?.allIn && !handOver ? 'ALL-IN' : chips(player ? player.stack : seat.stack)}
           </span>
         </div>

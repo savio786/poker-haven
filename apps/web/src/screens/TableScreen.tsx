@@ -35,6 +35,31 @@ function useStageSize() {
   return { ref, L, width };
 }
 
+/**
+ * Keeps the footer at the tallest height it has needed (it never shrinks back),
+ * so the table above it stays the same size. Resets when the window is resized.
+ */
+function useSteadyHeight() {
+  const footerRef = useRef<HTMLElement>(null);
+  const [footerMin, setFooterMin] = useState(0);
+  useLayoutEffect(() => {
+    const el = footerRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => {
+      const h = Math.ceil(e!.borderBoxSize?.[0]?.blockSize ?? e!.contentRect.height);
+      setFooterMin((m) => (h > m ? h : m));
+    });
+    ro.observe(el);
+    const reset = () => setFooterMin(0);
+    window.addEventListener('resize', reset);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', reset);
+    };
+  }, []);
+  return { footerRef, footerMin };
+}
+
 export function TableScreen({
   tableId,
   session,
@@ -54,6 +79,7 @@ export function TableScreen({
   const { state, connection } = t;
   const now = useNow(!!state.turn);
   const { ref, L, width } = useStageSize();
+  const { footerRef, footerMin } = useSteadyHeight();
   const [historyOpen, setHistoryOpen] = useState(false);
   const [sitAt, setSitAt] = useState<number | null>(null);
   const [sound, setSound] = useState(soundEnabled());
@@ -88,7 +114,7 @@ export function TableScreen({
         <div className="min-w-0 flex-1 px-2 sm:text-center">
           <div className="truncate font-display text-xl leading-none text-cream">{state.table?.name ?? 'Joining table…'}</div>
           {state.table && (
-            <div className="text-xs text-cream/60">
+            <div className="truncate whitespace-nowrap text-xs text-cream/60">
               Blinds {chips(state.table.blinds.smallBlind)}/{chips(state.table.blinds.bigBlind)}
               {state.hand ? ` · Hand #${state.hand.handNo}` : ''}
             </div>
@@ -99,7 +125,7 @@ export function TableScreen({
         </button>
         <button
           type="button"
-          className="btn btn-dark h-10 w-10 text-lg"
+          className="btn btn-dark hidden h-10 w-10 text-lg sm:block"
           aria-label={sound ? 'Turn sound off' : 'Turn sound on'}
           aria-pressed={sound}
           onClick={() => {
@@ -147,7 +173,12 @@ export function TableScreen({
       </main>
 
       {/* Actions */}
-      <footer className="relative z-20 mx-auto w-full max-w-5xl px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      {/* Fixed height (the betting controls' height), so the table doesn't shrink and grow as they come and go */}
+      <footer
+        ref={footerRef}
+        className="relative z-20 mx-auto flex min-h-[204px] w-full max-w-5xl flex-col justify-center px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:min-h-[118px]"
+        style={footerMin ? { minHeight: footerMin } : undefined}
+      >
         <ActionBar state={state} pending={t.pending} act={t.act} preFold={preFold} setPreFold={setPreFold} onShow={t.show} canShow={canShow} />
       </footer>
 

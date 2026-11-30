@@ -69,62 +69,56 @@ export function TableStage({
         className="pointer-events-none absolute -translate-x-1/2 drop-shadow-[0_10px_18px_rgba(0,0,0,0.6)]"
         style={{
           left: `${dealerX}%`,
-          bottom: `${100 - (L.felt.top - 2.5)}%`,
-          width: `calc(var(--u) * ${L.portrait ? 19 : 19})`,
+          bottom: `${100 - (L.felt.top - 3.4 * L.aspect + 1.5)}%`,
+          width: `calc(var(--u) * ${L.portrait ? 20 : 18.5})`,
         }}
       />
 
-      {/* Rail: dark polished wood with a gold edge, studs and a string of lights */}
-      <div
-        className="absolute rounded-[50%] shadow-[0_22px_50px_rgba(0,0,0,0.85)]"
-        style={{
-          left: `${L.felt.left - 4.2}%`, right: `${L.felt.right - 4.2}%`, top: `${L.felt.top - 6.8}%`, bottom: `${L.felt.bottom - 6.8}%`,
-          background: 'linear-gradient(180deg, #e9bf6c 0%, #8a5a1c 45%, #d9a54a 70%, #5a3a12 100%)',
-        }}
-      />
-      <div
-        className="absolute rounded-[50%]"
-        style={{
-          left: `${L.felt.left - 3.8}%`, right: `${L.felt.right - 3.8}%`, top: `${L.felt.top - 6.2}%`, bottom: `${L.felt.bottom - 6.2}%`,
-          background: 'radial-gradient(ellipse at 50% 30%, #5a2614 0%, #3a160b 45%, #1e0905 80%, #120502 100%)',
-          boxShadow: 'inset 0 calc(var(--u) * 0.6) calc(var(--u) * 1.2) rgba(255,210,150,0.18), inset 0 calc(var(--u) * -0.8) calc(var(--u) * 1.4) rgba(0,0,0,0.7)',
-        }}
-      />
-      <svg
-        className="pointer-events-none absolute"
-        style={{ left: `${L.felt.left - 3.8}%`, right: `${L.felt.right - 3.8}%`, top: `${L.felt.top - 6.2}%`, bottom: `${L.felt.bottom - 6.2}%`, width: `${100 - (L.felt.left - 3.8) - (L.felt.right - 3.8)}%`, height: `${100 - (L.felt.top - 6.2) - (L.felt.bottom - 6.2)}%` }}
-        viewBox="0 0 1000 1000"
-        preserveAspectRatio="none"
-        aria-hidden
-      >
-        {/* small warm bulbs all the way round the outer rail */}
-        <ellipse cx="500" cy="500" rx="488" ry="484" fill="none" stroke="#fff1c9" strokeWidth="4" strokeLinecap="round" strokeDasharray="0 22" vectorEffect="non-scaling-stroke" style={{ filter: 'drop-shadow(0 0 2px #ffd77a)' }} />
-        {/* gold studs on the padded inner rail */}
-        <ellipse cx="500" cy="500" rx="465" ry="440" fill="none" stroke="#e8b54f" strokeWidth="9" strokeLinecap="round" strokeDasharray="0 150" opacity="0.9" vectorEffect="non-scaling-stroke" />
-      </svg>
-      <div
-        className="absolute rounded-[50%]"
-        style={{
-          left: `${L.felt.left - 0.6}%`, right: `${L.felt.right - 0.6}%`, top: `${L.felt.top - 1.0}%`, bottom: `${L.felt.bottom - 1.0}%`,
-          background: 'linear-gradient(180deg, #f3cf86, #9a6a24)',
-        }}
-      />
-      <div
-        className="absolute overflow-hidden rounded-[50%]"
-        style={{
-          left: `${L.felt.left}%`, right: `${L.felt.right}%`, top: `${L.felt.top}%`, bottom: `${L.felt.bottom}%`,
-          background: felt,
-          boxShadow: 'inset 0 0 calc(var(--u) * 4) rgba(0,0,0,0.6)',
-        }}
-      >
-        <div className="absolute inset-[6%] rounded-[50%] border-[calc(var(--u)*0.18)] border-gold-300/30" />
-      </div>
+      {/* The table: a long rounded rectangle. Rail of dark polished wood with a gold edge, studs and lights */}
+      {(() => {
+        const box = (inset: number, insetY = inset) => ({
+          left: `${L.felt.left - inset}%`,
+          right: `${L.felt.right - inset}%`,
+          top: `${L.felt.top - insetY}%`,
+          bottom: `${L.felt.bottom - insetY}%`,
+        });
+        const ry = (n: number) => n * L.aspect; // equal thickness on every side (percent of height vs width)
+        // Size of the light ring in pixels, so its rounded ends stay perfectly round.
+        const lw = (width * (100 - (L.felt.left - 3.6) - (L.felt.right - 3.6))) / 100;
+        const lh = (height * (100 - (L.felt.top - ry(3.6)) - (L.felt.bottom - ry(3.6)))) / 100;
+        const ring = (inset: number) => ({ x: inset, y: inset, w: lw - inset * 2, h: lh - inset * 2, r: (lh - inset * 2) / 2 });
+        const band = (width * 3.6) / 100; // wood thickness in pixels (the same on every side)
+        const bulbs = ring(band * 0.38);
+        const studs = ring(band * 0.82);
+        return (
+          <>
+            <div className="absolute rounded-full shadow-[0_24px_60px_rgba(0,0,0,0.85)]" style={{ ...box(4.3, ry(4.3)), background: 'linear-gradient(180deg, #f0cd85 0%, #a56f27 40%, #e2b45c 65%, #6a4515 100%)' }} />
+            <div
+              className="absolute rounded-full"
+              style={{
+                ...box(3.6, ry(3.6)),
+                background: 'linear-gradient(180deg, #5c2814 0%, #3a160b 35%, #26100a 70%, #150603 100%)',
+                boxShadow: 'inset 0 calc(var(--u) * 0.7) calc(var(--u) * 1.2) rgba(255,214,160,0.2), inset 0 calc(var(--u) * -1) calc(var(--u) * 1.6) rgba(0,0,0,0.75)',
+              }}
+            />
+            <svg className="pointer-events-none absolute" style={{ left: `${L.felt.left - 3.6}%`, top: `${L.felt.top - ry(3.6)}%`, width: lw, height: lh }} viewBox={`0 0 ${lw} ${lh}`} aria-hidden>
+              <rect x={bulbs.x} y={bulbs.y} width={bulbs.w} height={bulbs.h} rx={bulbs.r} fill="none" stroke="#fff3cf" strokeWidth={Math.max(2.5, band * 0.2)} strokeLinecap="round" strokeDasharray={`0 ${Math.max(12, band * 1.3)}`} style={{ filter: 'drop-shadow(0 0 2px #ffd77a)' }} />
+              <rect x={studs.x} y={studs.y} width={studs.w} height={studs.h} rx={studs.r} fill="none" stroke="#e8b54f" strokeWidth={Math.max(4, band * 0.42)} strokeLinecap="round" strokeDasharray={`0 ${Math.max(50, band * 8)}`} />
+            </svg>
+            <div className="absolute rounded-full" style={{ ...box(0.55, ry(0.55)), background: 'linear-gradient(180deg, #f6d995, #a07028)' }} />
+            <div className="absolute overflow-hidden rounded-full" style={{ ...box(0), background: felt, boxShadow: 'inset 0 0 calc(var(--u) * 5) rgba(0,0,0,0.55)' }}>
+              <div className="absolute inset-[5.5%] rounded-full border-[calc(var(--u)*0.16)] border-white/15" />
+            </div>
+          </>
+        );
+      })()}
       {/* Printed on the felt */}
-      {!message && (
-        <div className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-center font-display text-[calc(var(--u)*2.6)] leading-none text-black/25" style={{ left: `${L.message.x}%`, top: `${L.message.y}%` }}>
-          POKER HAVEN
-        </div>
-      )}
+      <div
+        className="pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-[calc(var(--u)*0.8)] whitespace-nowrap font-display leading-none text-black/20"
+        style={{ left: `${L.message.x}%`, top: `${L.message.y + (message ? 7 : 0)}%`, fontSize: `calc(var(--u) * ${L.portrait ? 2.6 : 3})` }}
+      >
+        <span style={{ fontSize: '1.3em' }}>♠</span>POKER HAVEN
+      </div>
       {message && (
         <div
           key={message}
@@ -170,11 +164,11 @@ export function TableStage({
           return (
             <div
               key={`bet-${p.seat}-${p.committed}`}
-              className="pop absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-[calc(var(--u)*0.3)] rounded-full bg-black/60 py-[calc(var(--u)*0.15)] pl-[calc(var(--u)*0.2)] pr-[calc(var(--u)*0.9)] shadow"
+              className="pop absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center"
               style={{ left: `${b.x}%`, top: `${b.y}%` }}
             >
-              <ChipStack amount={p.committed} size={0.75} />
-              <span className="font-display text-[calc(var(--u)*1.7)] text-cream">{chips(p.committed)}</span>
+              <ChipStack amount={p.committed} size={1.05} />
+              <span className="-mt-[calc(var(--u)*0.2)] rounded-full bg-black/45 px-[calc(var(--u)*0.6)] font-display text-[calc(var(--u)*1.6)] leading-tight text-gold-300 [text-shadow:0_1px_2px_#000]">{chips(p.committed)}</span>
             </div>
           );
         })}
@@ -198,7 +192,7 @@ export function TableStage({
         const pt = seatPoint(L, seatNo, anchor, n);
         const style = { left: `${pt.x}%`, top: `${pt.y}%` };
         const s = seats[seatNo];
-        if (!s) return <EmptySeat key={seatNo} seatNo={seatNo} style={style} canSit={mySeat === null && table.mode !== 'tournament'} onSit={() => onSit(seatNo)} />;
+        if (!s) return mySeat === null && table.mode !== 'tournament' ? <EmptySeat key={seatNo} seatNo={seatNo} style={style} canSit onSit={() => onSit(seatNo)} /> : null;
         const player = hand?.players[seatNo] ?? null;
         const order = dealOrder.indexOf(seatNo);
         const dx = ((dealerX - pt.x) / 100) * width;

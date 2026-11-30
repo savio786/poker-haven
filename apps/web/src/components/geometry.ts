@@ -22,21 +22,21 @@ export const LANDSCAPE: Layout = {
   unitsWide: 100,
   aspect: 16 / 9,
   // A wide, low table with room above it for the dealer.
-  seat: { cx: 50, cy: 58, rx: 44, ry: 33 },
-  bet: { cx: 50, cy: 58.5, rx: 29, ry: 16.5 },
-  felt: { left: 9, right: 9, top: 31, bottom: 10 },
-  board: { x: 50, y: 57 },
-  pot: { x: 50, y: 44 },
-  message: { x: 50, y: 70 },
+  seat: { cx: 50, cy: 57.5, rx: 45.5, ry: 31 },
+  bet: { cx: 50, cy: 58, rx: 31, ry: 16.5 },
+  felt: { left: 6, right: 6, top: 32, bottom: 11 },
+  board: { x: 50, y: 58 },
+  pot: { x: 50, y: 45.5 },
+  message: { x: 50, y: 71 },
 };
 
 export const PORTRAIT: Layout = {
   portrait: true,
   unitsWide: 58,
   aspect: 10 / 16,
-  seat: { cx: 50, cy: 58, rx: 39, ry: 33 },
-  bet: { cx: 50, cy: 58, rx: 24, ry: 22 },
-  felt: { left: 12, right: 12, top: 27, bottom: 9 },
+  seat: { cx: 50, cy: 57, rx: 41.5, ry: 33 },
+  bet: { cx: 50, cy: 57, rx: 26, ry: 22 },
+  felt: { left: 9, right: 9, top: 27, bottom: 10 },
   board: { x: 50, y: 57 },
   pot: { x: 50, y: 48 },
   message: { x: 50, y: 65 },
@@ -49,8 +49,16 @@ export function slotAngle(slot: number, n: number): number {
   return 90 + (slot * 360) / n;
 }
 
+/**
+ * A point on a rounded rectangle (a "squircle"), matching the table's long, straight-sided shape:
+ * seats spread along the straight sides instead of bunching at the ends like on an oval.
+ */
 export function onEllipse(e: Layout['seat'], angle: number): Pt {
-  return { x: e.cx + e.rx * Math.cos(rad(angle)), y: e.cy + e.ry * Math.sin(rad(angle)) };
+  const n = 3.2;
+  const c = Math.cos(rad(angle));
+  const s = Math.sin(rad(angle));
+  const f = (v: number) => Math.sign(v) * Math.abs(v) ** (2 / n);
+  return { x: e.cx + e.rx * f(c), y: e.cy + e.ry * f(s) };
 }
 
 /** Which slot a seat number sits in, so that `anchor` (your seat) is at the bottom. */
