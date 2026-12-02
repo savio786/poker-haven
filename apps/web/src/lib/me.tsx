@@ -77,7 +77,7 @@ export const useMe = () => useContext(MeContext);
 /** The viewer's own card back and felt (frames are per seat and come from the table). */
 export function useCosmetics() {
   const { me } = useMe();
-  return me?.equipped ?? { cardBack: 'crimson', felt: 'casino', frame: 'none' };
+  return me?.equipped ?? { cardBack: 'crimson', felt: 'vegas', frame: 'none' };
 }
 
 export const CARD_BACKS: Record<string, { base: string; pattern: string; trim: string }> = {
@@ -87,6 +87,7 @@ export const CARD_BACKS: Record<string, { base: string; pattern: string; trim: s
 };
 
 export const FELTS: Record<string, string> = {
+  vegas: 'radial-gradient(ellipse at 50% 42%, #a51f36 0%, #84142a 38%, #620c1e 72%, #430713 100%)',
   casino: 'radial-gradient(ellipse at 50% 40%, #2fae63 0%, #1d8c4b 35%, #136a37 72%, #0b4a26 100%)',
   crimson: 'radial-gradient(ellipse at 50% 42%, #c8213f 0%, #9c1530 38%, #6a0b1f 78%, #4a0716 100%)',
   emerald: 'radial-gradient(ellipse at 50% 42%, #1f9d5c 0%, #137a45 38%, #0b5230 78%, #073a22 100%)',

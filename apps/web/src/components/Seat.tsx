@@ -75,7 +75,7 @@ export function Seat({ seat, player, isMe, turn, now, style, deal, portrait, han
       <div className="relative flex flex-col items-center" style={{ width: 'calc(var(--u) * 13)' }}>
         {!isMe && cards}
         <div
-          className={`relative rounded-full border-[calc(var(--u)*0.3)] ${myTurn ? 'border-gold-300' : 'border-gold-700'} bg-wine-900 shadow-[0_4px_14px_rgba(0,0,0,0.7)] ${won ? 'win-glow' : FRAMES[seat.frame ?? 'none'] ?? ''}`}
+          className={`relative rounded-full border-[calc(var(--u)*0.32)] ${myTurn ? 'border-[#ffe7a3]' : 'border-[#c9973f]'} bg-wine-900 shadow-[0_0_0_calc(var(--u)*0.12)_rgba(0,0,0,0.55),0_6px_16px_rgba(0,0,0,0.75)] ${won ? 'win-glow' : FRAMES[seat.frame ?? 'none'] ?? ''}`}
           style={{ width: `calc(var(--u) * ${isMe ? 9.4 : 8.6})`, height: `calc(var(--u) * ${isMe ? 9.4 : 8.6})` }}
         >
           <div className={`h-full w-full overflow-hidden rounded-full transition-opacity ${folded || seat.sittingOut ? 'opacity-40' : ''}`}>
@@ -106,7 +106,7 @@ export function Seat({ seat, player, isMe, turn, now, style, deal, portrait, han
           )}
         </div>
         <div
-          className={`relative z-10 -mt-[calc(var(--u)*1.1)] flex flex-col items-center rounded-full bg-black/70 px-[calc(var(--u)*1.2)] py-[calc(var(--u)*0.15)] shadow-[0_2px_8px_rgba(0,0,0,0.6)] backdrop-blur-[2px] ${isMe ? 'ring-1 ring-gold-400/60' : ''}`}
+          className={`relative z-10 -mt-[calc(var(--u)*1.1)] flex flex-col items-center rounded-[calc(var(--u)*0.9)] border border-[#d8ad55]/80 bg-gradient-to-b from-[#4a0d1a]/95 to-[#1c0409]/95 px-[calc(var(--u)*1.3)] py-[calc(var(--u)*0.2)] shadow-[inset_0_1px_0_rgba(255,226,160,0.25),0_3px_10px_rgba(0,0,0,0.7)] ${isMe ? 'border-[#ffe7a3]' : ''}`}
           style={{ minWidth: 'calc(var(--u) * 9)' }}
         >
           <span className="max-w-[calc(var(--u)*11)] truncate text-[calc(var(--u)*1.3)] leading-tight text-cream/80">

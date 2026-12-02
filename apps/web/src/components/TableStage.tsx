@@ -25,7 +25,7 @@ export function TableStage({
   onRemoveBot?: (seat: number) => void;
 }) {
   const { table, hand, seats, mySeat, turn } = state;
-  const felt = FELTS[useCosmetics().felt] ?? FELTS.casino;
+  const felt = FELTS[useCosmetics().felt] ?? FELTS.vegas;
   if (!table) return null;
   const n = table.maxSeats;
   const anchor = mySeat ?? 1;
@@ -74,7 +74,8 @@ export function TableStage({
         }}
       />
 
-      {/* The table: a long rounded rectangle. Rail of dark polished wood with a gold edge, studs and lights */}
+      {/* The table: a long rounded rectangle in the Luxury Vegas style:
+          polished brass edge, padded cognac leather rail with stitching and gold studs, burgundy felt. */}
       {(() => {
         const box = (inset: number, insetY = inset) => ({
           left: `${L.felt.left - inset}%`,
@@ -83,38 +84,60 @@ export function TableStage({
           bottom: `${L.felt.bottom - insetY}%`,
         });
         const ry = (n: number) => n * L.aspect; // equal thickness on every side (percent of height vs width)
-        // Size of the light ring in pixels, so its rounded ends stay perfectly round.
-        const lw = (width * (100 - (L.felt.left - 3.6) - (L.felt.right - 3.6))) / 100;
-        const lh = (height * (100 - (L.felt.top - ry(3.6)) - (L.felt.bottom - ry(3.6)))) / 100;
+        const T = L.portrait ? 5.4 : 3.6; // leather thickness, % of width (thicker on phones so the stitching shows)
+        const band = (width * T) / 100; // leather thickness in pixels
+        // The rail's size in pixels, so the stitching and studs follow its rounded ends exactly.
+        const lw = (width * (100 - (L.felt.left - T) - (L.felt.right - T))) / 100;
+        const lh = (height * (100 - (L.felt.top - ry(T)) - (L.felt.bottom - ry(T)))) / 100;
         const ring = (inset: number) => ({ x: inset, y: inset, w: lw - inset * 2, h: lh - inset * 2, r: (lh - inset * 2) / 2 });
-        const band = (width * 3.6) / 100; // wood thickness in pixels (the same on every side)
-        const bulbs = ring(band * 0.38);
-        const studs = ring(band * 0.82);
+        const stitchOuter = ring(band * 0.2);
+        const stitchInner = ring(band * 0.8);
+        const studs = ring(band * 0.5);
         return (
           <>
-            <div className="absolute rounded-full shadow-[0_24px_60px_rgba(0,0,0,0.85)]" style={{ ...box(4.3, ry(4.3)), background: 'linear-gradient(180deg, #f0cd85 0%, #a56f27 40%, #e2b45c 65%, #6a4515 100%)' }} />
+            {/* Shadow on the floor and a polished brass outer edge */}
+            <div className="absolute rounded-full shadow-[0_30px_70px_rgba(0,0,0,0.9)]" style={{ ...box(T + 0.6, ry(T + 0.6)), background: 'linear-gradient(180deg, #fbe6a8 0%, #c9973f 30%, #8a5d1c 55%, #e6bf68 78%, #6b4512 100%)' }} />
+            {/* Padded cognac leather: lit from above, rounded like a cushion */}
             <div
-              className="absolute rounded-full"
+              className="absolute overflow-hidden rounded-full"
               style={{
-                ...box(3.6, ry(3.6)),
-                background: 'linear-gradient(180deg, #5c2814 0%, #3a160b 35%, #26100a 70%, #150603 100%)',
-                boxShadow: 'inset 0 calc(var(--u) * 0.7) calc(var(--u) * 1.2) rgba(255,214,160,0.2), inset 0 calc(var(--u) * -1) calc(var(--u) * 1.6) rgba(0,0,0,0.75)',
+                ...box(T, ry(T)),
+                background: 'radial-gradient(120% 140% at 50% 0%, #d49a62 0%, #b0703b 28%, #8c5226 55%, #63361a 82%, #4a2611 100%)',
+                boxShadow: `inset 0 ${band * 0.18}px ${band * 0.3}px rgba(255,226,180,0.45), inset 0 ${-band * 0.25}px ${band * 0.45}px rgba(40,16,4,0.75), inset 0 0 ${band * 0.6}px rgba(40,16,4,0.35)`,
               }}
-            />
-            <svg className="pointer-events-none absolute" style={{ left: `${L.felt.left - 3.6}%`, top: `${L.felt.top - ry(3.6)}%`, width: lw, height: lh }} viewBox={`0 0 ${lw} ${lh}`} aria-hidden>
-              <rect x={bulbs.x} y={bulbs.y} width={bulbs.w} height={bulbs.h} rx={bulbs.r} fill="none" stroke="#fff3cf" strokeWidth={Math.max(2.5, band * 0.2)} strokeLinecap="round" strokeDasharray={`0 ${Math.max(12, band * 1.3)}`} style={{ filter: 'drop-shadow(0 0 2px #ffd77a)' }} />
-              <rect x={studs.x} y={studs.y} width={studs.w} height={studs.h} rx={studs.r} fill="none" stroke="#e8b54f" strokeWidth={Math.max(4, band * 0.42)} strokeLinecap="round" strokeDasharray={`0 ${Math.max(50, band * 8)}`} />
+            >
+              <div className="tex-leather absolute inset-0" />
+            </div>
+            <svg className="pointer-events-none absolute" style={{ left: `${L.felt.left - T}%`, top: `${L.felt.top - ry(T)}%`, width: lw, height: lh }} viewBox={`0 0 ${lw} ${lh}`} aria-hidden>
+              <defs>
+                <radialGradient id="stud" cx="0.35" cy="0.3" r="0.75">
+                  <stop offset="0" stopColor="#fff6d0" />
+                  <stop offset="0.45" stopColor="#e7bf62" />
+                  <stop offset="1" stopColor="#7a5216" />
+                </radialGradient>
+              </defs>
+              {/* two rows of saddle stitching */}
+              {[stitchOuter, stitchInner].map((r, i) => (
+                <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} rx={r.r} fill="none" stroke="#f5e0bf" strokeOpacity="0.55" strokeWidth={Math.max(1, band * 0.045)} strokeDasharray={`${Math.max(3, band * 0.16)} ${Math.max(2.5, band * 0.12)}`} />
+              ))}
+              {/* gold studs along the middle of the rail */}
+              <rect x={studs.x} y={studs.y} width={studs.w} height={studs.h} rx={studs.r} fill="none" stroke="url(#stud)" strokeWidth={Math.max(4, band * 0.3)} strokeLinecap="round" strokeDasharray={`0 ${Math.max(40, band * 4.2)}`} style={{ filter: 'drop-shadow(0 1px 1px rgba(0,0,0,0.6))' }} />
             </svg>
-            <div className="absolute rounded-full" style={{ ...box(0.55, ry(0.55)), background: 'linear-gradient(180deg, #f6d995, #a07028)' }} />
-            <div className="absolute overflow-hidden rounded-full" style={{ ...box(0), background: felt, boxShadow: 'inset 0 0 calc(var(--u) * 5) rgba(0,0,0,0.55)' }}>
-              <div className="absolute inset-[5.5%] rounded-full border-[calc(var(--u)*0.16)] border-white/15" />
+            {/* Inner brass bezel between the leather and the felt */}
+            <div className="absolute rounded-full" style={{ ...box(0.6, ry(0.6)), background: 'linear-gradient(180deg, #fbe3a0, #b98a37 50%, #7c5417)', boxShadow: '0 0 0 1px rgba(0,0,0,0.35)' }} />
+            {/* Burgundy felt with a cloth texture and a soft overhead spotlight */}
+            <div className="absolute overflow-hidden rounded-full" style={{ ...box(0), background: felt, boxShadow: `inset 0 0 ${band * 1.6}px rgba(0,0,0,0.65), inset 0 ${band * 0.35}px ${band * 0.5}px rgba(0,0,0,0.45)` }}>
+              <div className="tex-felt absolute inset-0" />
+              <div className="absolute inset-0" style={{ background: 'radial-gradient(60% 70% at 50% 42%, rgba(255,220,200,0.14), rgba(255,220,200,0) 70%)' }} />
+              <div className="absolute inset-[5.5%] rounded-full border-[calc(var(--u)*0.14)] border-[#e8c46f]/35" />
+              <div className="absolute inset-[6.4%] rounded-full border-[calc(var(--u)*0.06)] border-[#e8c46f]/20" />
             </div>
           </>
         );
       })()}
       {/* Printed on the felt */}
       <div
-        className="pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-[calc(var(--u)*0.8)] whitespace-nowrap font-display leading-none text-black/20"
+        className="pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-[calc(var(--u)*0.8)] whitespace-nowrap font-display leading-none tracking-[0.18em] text-[#f2d083]/25 [text-shadow:0_1px_0_rgba(0,0,0,0.35)]"
         style={{ left: `${L.message.x}%`, top: `${L.message.y + (message ? 7 : 0)}%`, fontSize: `calc(var(--u) * ${L.portrait ? 2.6 : 3})` }}
       >
         <span style={{ fontSize: '1.3em' }}>♠</span>POKER HAVEN
