@@ -51,4 +51,5 @@ export interface LobbyTable {
   minBuyIn: number;
   maxBuyIn: number;
   bombPotEvery: number;
+  practice?: boolean;
 }

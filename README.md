@@ -52,6 +52,19 @@ Sit at any cash table and press **🤖 Add bot** to fill the next empty seat wit
 - Bots never play on their own. Hands only start with at least one person playing, and the bots leave when the last person does.
 - Bots aren't allowed in tournaments. They're left out of the fairness checks and the player counts.
 
+## Practice table and coach (all free)
+
+- **Practice Table 10/20:** listed first in the lobby. When you sit down, three bots join. A **🎓 Coach** card shows your chance of winning as the cards come out and gives a tip on your turn. The tip compares your win chance with the price of calling, for example "You need 25% to call and win 48%: worth calling."
+- **Review my play:** open **History** at any cash table, open a finished hand and press **🎓 Review my play**. Each of your decisions gets a ✅ / 💡 / ⚠️ note and a one-line tip.
+- **Where it runs:** all the maths runs in the player's browser (`apps/web/src/lib/coach.ts`, `estimateEquity` in the engine), so it costs nothing.
+- **Optional AI wording:** `POST /api/v1/coach/polish` asks a small Workers AI model (`@cf/meta/llama-3.1-8b-instruct-fp8-fast`) to sum the review up in friendlier words.
+  - It runs on the **free** Workers AI allowance and is capped at 800 calls a day and 40 per player (`ai_usage` table).
+  - On the free plan the allowance stops rather than bills.
+  - If the cap is reached or AI is unavailable, players simply see the built-in review.
+  - The model only ever receives numbers and fixed words, never text typed by players.
+- **Fair play:** hints only appear at the practice table, never at other cash tables or in tournaments.
+- **Local development:** run with `wrangler dev --local` (the `dev` script does this), since AI is a remote-only binding. Locally, the review uses the built-in wording.
+
 ## Deploy (step 7)
 
 GitHub Actions does it. Every push to `main` is tested, the D1 migrations are applied, and the result goes live at **https://poker.sedigitaltransformation.com**. A health check runs afterwards.

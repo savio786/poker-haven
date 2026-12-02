@@ -32,6 +32,19 @@ export const TABLES: Record<string, TableConfig> = {
     maxBuyIn: 20_000,
     bombPotEvery: 6,
   },
+  'haven-practice': {
+    ...base,
+    maxSeats: 6,
+    tableId: 'haven-practice',
+    name: 'Practice Table 10/20',
+    blinds: { smallBlind: 10, bigBlind: 20, ante: 0 },
+    minBuyIn: 400,
+    maxBuyIn: 2_000,
+    bombPotEvery: 0,
+    practice: true,
+    // A bit quicker than real tables: you're learning, not waiting.
+    nextHandDelayMs: 2_000,
+  },
   'haven-hu': {
     ...base,
     maxSeats: 2,

@@ -8,6 +8,7 @@ import { CasinoBackdrop, Logo } from '../components/art';
 import { LANDSCAPE, PORTRAIT } from '../components/geometry';
 import { BuyInDialog, HistoryPanel, Toast } from '../components/Panels';
 import { TableStage } from '../components/TableStage';
+import { PracticeCoach } from '../components/Coach';
 
 function useNow(active: boolean) {
   const [now, setNow] = useState(Date.now());
@@ -163,6 +164,7 @@ export function TableScreen({
 
       {/* Table */}
       <main ref={ref} className="relative z-10 flex min-h-0 flex-1 items-center justify-center px-1 pt-2">
+        <PracticeCoach state={state} />
         {width > 0 && state.table && <TableStage state={state} layout={L} width={width} now={now} onSit={setSitAt} onRemoveBot={t.removeBot} />}
         {!state.table && <p className="font-display text-2xl text-cream/70">Joining table…</p>}
         {me?.sittingOut && (
@@ -182,7 +184,7 @@ export function TableScreen({
         <ActionBar state={state} pending={t.pending} act={t.act} preFold={preFold} setPreFold={setPreFold} onShow={t.show} canShow={canShow} />
       </footer>
 
-      {historyOpen && <HistoryPanel state={state} onClose={() => setHistoryOpen(false)} />}
+      {historyOpen && <HistoryPanel state={state} token={session.token} onClose={() => setHistoryOpen(false)} />}
       {sitAt !== null && state.table && (
         <BuyInDialog
           state={state}

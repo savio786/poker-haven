@@ -10,6 +10,7 @@ import { getWeekly, registerAdminRoutes, structureFrom } from './admin.js';
 import { announceRegistration, notifyResults, sendStartReminders } from './notify.js';
 import { awardTournament, ensureSeason } from './rewards.js';
 import { clock, scanner } from './heavy-do.js';
+import { polishHandler } from './coach-ai.js';
 import { TABLES } from './tables.js';
 import { defaultStructure, nextWeeklyStart } from './director.js';
 import type { TournamentMeta } from './tournament-do.js';
@@ -113,6 +114,7 @@ app.get('/api/v1/tables', (c) =>
       minBuyIn: t.minBuyIn,
       maxBuyIn: t.maxBuyIn,
       bombPotEvery: t.bombPotEvery,
+      practice: !!t.practice,
     })),
   }),
 );
@@ -195,6 +197,10 @@ app.get('/api/v1/me/hands', async (c) => {
   ).bind(u.id).all();
   return c.json({ hands: results });
 });
+
+/* ---------- coach ---------- */
+
+app.post('/api/v1/coach/polish', polishHandler);
 
 /* ---------- tournaments ---------- */
 

@@ -27,6 +27,8 @@ export interface Env {
   GOOGLE_CLIENT_SECRET?: string;
   /** Comma-separated emails that become admins when they sign up or sign in. */
   ADMIN_EMAILS?: string;
+  /** Workers AI (free allowance), used only for optional coach wording. */
+  AI?: { run(model: string, input: unknown): Promise<unknown> };
   /** Which deployed version is running (for /api/v1/health). */
   CF_VERSION?: { id: string; tag: string; timestamp: string };
 }

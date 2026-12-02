@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "npm --prefix ../web run build && wrangler dev",
+    "dev": "npm --prefix ../web run build && wrangler dev --local",
     "deploy": "wrangler deploy",
     "db:migrate:local": "wrangler d1 migrations apply poker-haven --local",
     "db:migrate:remote": "wrangler d1 migrations apply poker-haven --remote",

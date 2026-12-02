@@ -85,6 +85,8 @@ export interface TableInfo {
   maxBuyIn: number;
   handsUntilBomb: number | null;
   mode: 'ring' | 'tournament';
+  /** Practice table: bots fill it, and the coach shows your win chance. */
+  practice: boolean;
   tournamentId: string | null;
   tableNo: number | null;
   level: number | null;
@@ -460,6 +462,7 @@ function fromSnapshot(s: TableState, m: ServerMsg, clientNow: number): TableStat
       maxBuyIn: m.table.maxBuyIn,
       handsUntilBomb: m.table.handsUntilBomb,
       mode: m.table.mode ?? 'ring',
+      practice: !!m.table.practice,
       tournamentId: m.table.tournamentId ?? null,
       tableNo: m.table.tableNo ?? null,
       level: m.table.level ?? null,

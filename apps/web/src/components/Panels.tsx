@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { TableState } from '../state/table';
+import { HandReview } from './Coach';
 import { chips } from '../state/table';
 
-export function HistoryPanel({ state, onClose }: { state: TableState; onClose: () => void }) {
+export function HistoryPanel({ state, onClose, token }: { state: TableState; onClose: () => void; token: string }) {
   const [open, setOpen] = useState<string | null>(state.history[0]?.handId ?? null);
   return (
     <aside className="slide-in fixed inset-y-0 right-0 z-40 flex w-full max-w-sm flex-col border-l border-gold-500/40 bg-wine-950/97 shadow-2xl" aria-label="Hand history">
@@ -25,6 +26,7 @@ export function HistoryPanel({ state, onClose }: { state: TableState; onClose: (
                 ))}
               </ol>
             )}
+            {open === h.handId && h.summary && state.me && <HandReview key={h.handId} handId={h.handId} token={token} userId={state.me.userId} />}
           </div>
         ))}
         {state.hand?.deckCommitment && (

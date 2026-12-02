@@ -113,24 +113,30 @@ export function Lobby({ onJoin }: { onJoin: (tableId: string) => void }) {
             <h2 className="mb-3 font-display text-3xl text-gold-300">Choose a table</h2>
             {error && <p className="text-red-300">{error}</p>}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {tables.map((t) => (
+              {[...tables].sort((a, b) => Number(!!b.practice) - Number(!!a.practice)).map((t) => (
                 <button
                   key={t.tableId}
                   type="button"
                   onClick={() => onJoin(t.tableId)}
-                  className="group relative overflow-hidden rounded-2xl border border-gold-500/40 bg-gradient-to-b from-[#6a0b1f] to-[#2a0710] p-5 text-left shadow-xl transition hover:-translate-y-0.5 hover:border-gold-300"
+                  className={`group relative overflow-hidden rounded-2xl border p-5 text-left shadow-xl transition hover:-translate-y-0.5 hover:border-gold-300 ${t.practice ? 'border-[#5fe39a]/60 bg-gradient-to-b from-[#0f5e35] to-[#072a18] sm:col-span-2 lg:col-span-1' : 'border-gold-500/40 bg-gradient-to-b from-[#6a0b1f] to-[#2a0710]'}`}
                 >
-                  <div className="absolute -right-8 -top-8 h-28 w-40 rounded-[50%] bg-[radial-gradient(ellipse,#c8213f,#6a0b1f)] opacity-60 ring-4 ring-gold-500/40" />
+                  <div className={`absolute -right-8 -top-8 h-28 w-40 rounded-[50%] opacity-60 ring-4 ring-gold-500/40 ${t.practice ? 'bg-[radial-gradient(ellipse,#2fae63,#0b4a26)]' : 'bg-[radial-gradient(ellipse,#c8213f,#6a0b1f)]'}`} />
                   <div className="relative">
                     <div className="font-display text-2xl text-cream">{t.name}</div>
                     <div className="mt-1 text-cream/75">
                       Blinds <b className="text-gold-300">{chips(t.blinds.smallBlind)}/{chips(t.blinds.bigBlind)}</b> · {t.maxSeats === 2 ? 'Heads-up' : `${t.maxSeats} seats`}
                     </div>
                     <div className="text-sm text-cream/60">Buy-in {chips(t.minBuyIn)} to {chips(t.maxBuyIn)}</div>
+                    {t.practice && (
+                      <p className="mt-2 text-sm leading-snug text-cream/85">
+                        <span className="mr-1 inline-block rounded-full bg-[#5fe39a] px-2 py-0.5 font-display text-xs text-[#06301a]">NEW TO POKER?</span>
+                        Bots join you, and a coach shows your chance of winning and gives tips as you play.
+                      </p>
+                    )}
                     {t.bombPotEvery > 0 && (
                       <span className="mt-2 inline-block rounded-full bg-magenta px-2.5 py-0.5 font-display text-sm text-white">Bomb pot every {t.bombPotEvery} hands</span>
                     )}
-                    <div className="mt-4 font-display text-xl text-gold-400 group-hover:text-gold-300">Take a seat →</div>
+                    <div className="mt-4 font-display text-xl text-gold-400 group-hover:text-gold-300">{t.practice ? 'Practise now →' : 'Take a seat →'}</div>
                   </div>
                 </button>
               ))}

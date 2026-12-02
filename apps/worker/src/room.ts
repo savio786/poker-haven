@@ -58,6 +58,8 @@ export interface TableConfig {
   timeoutsBeforeSitOut: number;
   /** A player sitting out this long loses the seat (frees seats held by people who walked away). */
   sitOutLimitMs: number;
+  /** A practice table: bots fill it when someone sits, and players see win-chance hints. */
+  practice?: boolean;
   /** 'ring' (players sit and leave freely) or 'tournament' (the tournament director seats everyone). */
   mode?: 'ring' | 'tournament';
   tournamentId?: string;
@@ -338,6 +340,8 @@ export class TableRoom {
     };
     s.seats[seatNo] = seat;
     this.broadcast({ t: 'seat_update', status: 'joined', ...this.publicSeat(seat) });
+    // Practice tables fill themselves with bots, so there's always a game.
+    if (c.practice && !Object.values(s.seats).some((x) => x.bot)) for (let i = 0; i < 3; i++) this.addBot(user, now);
     this.scheduleNextHand(now, c.nextHandDelayMs);
   }
 
@@ -893,6 +897,7 @@ export class TableRoom {
         nextHandAt: s.nextHandAt,
         seats: Object.values(s.seats).map((x) => this.publicSeat(x)),
         mode: c.mode ?? 'ring',
+        practice: !!c.practice,
         tournamentId: c.tournamentId ?? null,
         tournamentName: c.tournamentName ?? null,
         tableNo: c.tableNo ?? null,
