@@ -125,3 +125,14 @@ input[type='range'].bet-slider::-moz-range-thumb { width: 22px; height: 22px; bo
   mix-blend-mode: multiply;
   opacity: 0.55;
 }
+
+/* Coins flying from the pot to a winner: burst out, arc up, land on the seat. */
+@keyframes coin-fly {
+  0% { transform: translate(-50%, -50%) translate(0, 0) scale(.4) rotate(0); opacity: 0; }
+  12% { transform: translate(-50%, -50%) translate(var(--sx), var(--sy)) scale(1.1) rotate(0); opacity: 1; }
+  55% { transform: translate(-50%, -50%) translate(calc(var(--sx) * .5 + var(--dx) * .5), calc(var(--sy) * .5 + var(--dy) * .5 - var(--lift))) scale(1.15) rotate(calc(var(--spin) * .6)); opacity: 1; }
+  92% { transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) scale(.9) rotate(var(--spin)); opacity: 1; }
+  100% { transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) scale(.5) rotate(var(--spin)); opacity: 0; }
+}
+.coin-fly { left: 0; top: 0; opacity: 0; animation: coin-fly 1.05s cubic-bezier(.35,.1,.3,1) both; filter: drop-shadow(0 3px 4px rgba(0,0,0,.6)) drop-shadow(0 0 6px rgba(255,200,61,.6)); }
+@media (prefers-reduced-motion: reduce) { .coin-fly { animation-duration: .01s; } }

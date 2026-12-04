@@ -6,6 +6,51 @@ import { betPoint, buttonPoint, dealerPoint, seatPoint, type Layout } from './ge
 import { PlayingCard } from './PlayingCard';
 import { FELTS, useCosmetics } from '../lib/me';
 import { EmptySeat, Seat } from './Seat';
+import { Coin } from '../lib/home';
+import { play } from '../lib/sound';
+import { useEffect, useMemo } from 'react';
+
+/** When a hand ends, a shower of coins flies from the pot to each winner's seat. */
+function WinCoins({ from, to, amount, width, height, delay, u }: {
+  from: { x: number; y: number }; to: { x: number; y: number }; amount: number; width: number; height: number; delay: number; u: number;
+}) {
+  const count = Math.max(9, Math.min(16, Math.round(Math.log10(Math.max(10, amount)) * 3.5)));
+  const dx = ((to.x - from.x) / 100) * width;
+  const dy = ((to.y - from.y) / 100) * height;
+  const coins = useMemo(
+    () => Array.from({ length: count }, (_, i) => ({
+      sx: (Math.random() - 0.5) * u * 5,
+      sy: (Math.random() - 0.5) * u * 2.4,
+      lift: u * (3 + Math.random() * 4),
+      d: delay + i * 70 + Math.random() * 40,
+      spin: (Math.random() - 0.5) * 540,
+    })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  useEffect(() => {
+    const ts = [0, 3, 7].filter((k) => k < count).map((k) => setTimeout(() => play('chip'), coins[k]!.d + 900));
+    return () => ts.forEach(clearTimeout);
+  }, [coins, count]);
+  return (
+    <div className="pointer-events-none absolute z-30" style={{ left: `${from.x}%`, top: `${from.y}%` }} aria-hidden>
+      {coins.map((c, i) => (
+        <span
+          key={i}
+          className="coin-fly absolute"
+          style={{
+            ['--sx' as string]: `${c.sx}px`, ['--sy' as string]: `${c.sy}px`,
+            ['--dx' as string]: `${dx}px`, ['--dy' as string]: `${dy}px`,
+            ['--lift' as string]: `${c.lift}px`, ['--spin' as string]: `${c.spin}deg`,
+            animationDelay: `${c.d}ms`,
+          }}
+        >
+          <Coin size={Math.max(18, u * 3)} />
+        </span>
+      ))}
+    </div>
+  );
+}
 
 const DEAL_WINDOW_MS = 2500;
 
@@ -208,6 +253,24 @@ export function TableStage({
             D
           </div>
         );
+      })()}
+
+      {/* Coins flying from the pot to the winners */}
+      {handOver && hand && (() => {
+        const bySeat = new Map<number, number>();
+        for (const w of winners) bySeat.set(w.seat, (bySeat.get(w.seat) ?? 0) + w.amount);
+        return [...bySeat].map(([seatNo, amount], k) => (
+          <WinCoins
+            key={`win-${hand.handId}-${seatNo}`}
+            from={{ x: L.pot.x, y: L.pot.y }}
+            to={seatPoint(L, seatNo, anchor, n)}
+            amount={amount}
+            width={width}
+            height={height}
+            delay={250 + k * 350}
+            u={width / L.unitsWide}
+          />
+        ));
       })()}
 
       {/* Seats */}
