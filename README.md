@@ -45,7 +45,7 @@ Open http://localhost:8787 and register from the lobby. When it starts, your tab
 
 ## Bots (cash tables)
 
-Sit at any cash table and press **🤖 Add bot** to fill the next empty seat with a computer player. Up to 8 bots (Ace, Lucky Lou, Rocky, Maverick, Duchess, Chipper, River Rat, Professor), each with its own style from tight to loose and passive to aggressive.
+Sit at any cash table and press **🤖 Add bot** to fill the next empty seat with a computer player. Up to 8 bots (Jasmine, Mateo, Kenji, Darius, Fiona, Imani, Giorgio, Aiko), shown with Spade Haven's portraits (`apps/web/public/bots`), each with its own style from tight to loose and passive to aggressive.
 
 - Bots only see what a player in their seat would see. They estimate their chances by dealing out random cards for everything they can't see, then weigh that against the price of calling (`apps/worker/src/bot.ts`).
 - Any seated player can send a bot away with the ✕ on its seat. Bots buy back in when they run out of chips.

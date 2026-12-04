@@ -76,7 +76,7 @@ export function Seat({ seat, player, isMe, turn, now, style, deal, portrait, han
         {!isMe && cards}
         <div
           className={`relative rounded-full border-[calc(var(--u)*0.32)] ${myTurn ? 'border-[#ffe7a3]' : 'border-[#c9973f]'} bg-wine-900 shadow-[0_0_0_calc(var(--u)*0.12)_rgba(0,0,0,0.55),0_6px_16px_rgba(0,0,0,0.75)] ${won ? 'win-glow' : FRAMES[seat.frame ?? 'none'] ?? ''}`}
-          style={{ width: `calc(var(--u) * ${isMe ? 9.4 : 8.6})`, height: `calc(var(--u) * ${isMe ? 9.4 : 8.6})` }}
+          style={{ width: `calc(var(--u) * ${isMe ? 10.2 : 9.6})`, height: `calc(var(--u) * ${isMe ? 10.2 : 9.6})` }}
         >
           <div className={`h-full w-full overflow-hidden rounded-full transition-opacity ${folded || seat.sittingOut ? 'opacity-40' : ''}`}>
             {seat.bot ? <BotAvatar userId={seat.userId} /> : <Avatar userId={seat.userId} name={seat.name} />}

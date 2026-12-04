@@ -20,16 +20,16 @@ export interface BotProfile {
   aggression: number;
 }
 
-/** Fixed bot accounts (created by migration 0004 so hand history can refer to them). */
+/** Fixed bot accounts (created by migration 0004, renamed in 0008 to match their Spade Haven portraits). */
 export const BOTS: BotProfile[] = [
-  { id: 'bot-1', name: 'Ace (bot)', looseness: 0.35, aggression: 0.55 },
-  { id: 'bot-2', name: 'Lucky Lou (bot)', looseness: 0.75, aggression: 0.35 },
-  { id: 'bot-3', name: 'Rocky (bot)', looseness: 0.15, aggression: 0.35 },
-  { id: 'bot-4', name: 'Maverick (bot)', looseness: 0.6, aggression: 0.85 },
-  { id: 'bot-5', name: 'Duchess (bot)', looseness: 0.3, aggression: 0.7 },
-  { id: 'bot-6', name: 'Chipper (bot)', looseness: 0.5, aggression: 0.5 },
-  { id: 'bot-7', name: 'River Rat (bot)', looseness: 0.65, aggression: 0.45 },
-  { id: 'bot-8', name: 'Professor (bot)', looseness: 0.25, aggression: 0.6 },
+  { id: 'bot-1', name: 'Jasmine (bot)', looseness: 0.35, aggression: 0.55 },
+  { id: 'bot-2', name: 'Mateo (bot)', looseness: 0.75, aggression: 0.35 },
+  { id: 'bot-3', name: 'Kenji (bot)', looseness: 0.15, aggression: 0.35 },
+  { id: 'bot-4', name: 'Darius (bot)', looseness: 0.6, aggression: 0.85 },
+  { id: 'bot-5', name: 'Fiona (bot)', looseness: 0.3, aggression: 0.7 },
+  { id: 'bot-6', name: 'Imani (bot)', looseness: 0.5, aggression: 0.5 },
+  { id: 'bot-7', name: 'Giorgio (bot)', looseness: 0.65, aggression: 0.45 },
+  { id: 'bot-8', name: 'Aiko (bot)', looseness: 0.25, aggression: 0.6 },
 ];
 
 export const isBotId = (id: string) => id.startsWith('bot-');

@@ -243,7 +243,26 @@ const BOT_TINTS: [string, string][] = [
   ['#ef4444', '#7f1d1d'], ['#14b8a6', '#134e4a'], ['#64748b', '#1e293b'], ['#ec4899', '#831843'],
 ];
 
+/** Spade Haven's bot portraits, one per house bot (files in public/bots). */
+const BOT_PHOTOS: Record<string, string> = {
+  'bot-1': '/bots/b1.webp', // Jasmine
+  'bot-2': '/bots/b17.webp', // Mateo
+  'bot-3': '/bots/b15.webp', // Kenji
+  'bot-4': '/bots/b13.webp', // Darius
+  'bot-5': '/bots/b9.webp', // Fiona
+  'bot-6': '/bots/b8.webp', // Imani
+  'bot-7': '/bots/b21.webp', // Giorgio
+  'bot-8': '/bots/b6.webp', // Aiko
+};
+
 export function BotAvatar({ userId }: { userId: string }) {
+  const src = BOT_PHOTOS[userId];
+  if (src) return <img src={src} alt="" draggable={false} className="h-full w-full object-cover" />;
+  return <RobotFace userId={userId} />;
+}
+
+/** Fallback robot face for any bot without a portrait. */
+function RobotFace({ userId }: { userId: string }) {
   const n = Math.max(0, (parseInt(userId.replace(/\D/g, ''), 10) || 1) - 1) % BOT_TINTS.length;
   const [a, b] = BOT_TINTS[n]!;
   const id = `bot-${n}`;
