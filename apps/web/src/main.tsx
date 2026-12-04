@@ -5,11 +5,19 @@ import { MeProvider, useMe } from './lib/me';
 import { AdminScreen } from './screens/Admin';
 import { OAuthLanding, ResetScreen, SignInScreen, VerifyScreen } from './screens/Auth';
 import { LeaderboardScreen } from './screens/Leaderboard';
-import { Lobby } from './screens/Lobby';
+import { TournamentsScreen } from './screens/Lobby';
+import { Home } from './screens/Home';
+import { OnlineLobby } from './screens/OnlineLobby';
+import { captureInvite } from './lib/home';
 import { ProfileScreen } from './screens/Profile';
 import { TableScreen } from './screens/TableScreen';
 import { TournamentScreen } from './screens/TournamentScreen';
+import '@fontsource/bebas-neue/400.css';
+import '@fontsource/rubik/400.css';
+import '@fontsource/rubik/500.css';
+import '@fontsource/rubik/700.css';
 import './styles.css';
+import './home.css';
 
 /** Hash routes: #/table/<id>, #/t/<id>, #/me, #/player/<id>, #/leaderboard, #/admin, #/signin, #/verify, #/reset, #/signed-in. */
 function useHash() {
@@ -45,6 +53,10 @@ function App() {
       return <AdminScreen />;
     case '/signin':
       return <SignInScreen />;
+    case '/tournaments':
+      return <TournamentsScreen />;
+    case '/lobby':
+      return session ? <OnlineLobby session={session} /> : <SignInScreen />;
     case '/verify':
       return <VerifyScreen />;
     case '/reset':
@@ -52,8 +64,10 @@ function App() {
     case '/signed-in':
       return <OAuthLanding />;
   }
-  return <Lobby onJoin={(id) => (location.hash = `/table/${id}`)} />;
+  return session ? <Home key={session.user.id} session={session} /> : <SignInScreen />;
 }
+
+captureInvite();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

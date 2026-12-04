@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { HandPlayer, SeatInfo, Turn } from '../state/table';
 import { chips } from '../state/table';
-import { Avatar, BotAvatar } from './art';
+import { PlayerPic } from '../lib/home';
 import { PlayingCard } from './PlayingCard';
 import { FRAMES } from '../lib/me';
 
@@ -79,7 +79,7 @@ export function Seat({ seat, player, isMe, turn, now, style, deal, portrait, han
           style={{ width: `calc(var(--u) * ${isMe ? 10.2 : 9.6})`, height: `calc(var(--u) * ${isMe ? 10.2 : 9.6})` }}
         >
           <div className={`h-full w-full overflow-hidden rounded-full transition-opacity ${folded || seat.sittingOut ? 'opacity-40' : ''}`}>
-            {seat.bot ? <BotAvatar userId={seat.userId} /> : <Avatar userId={seat.userId} name={seat.name} />}
+            <PlayerPic userId={seat.userId} name={seat.name} avatar={seat.avatar} bot={seat.bot} />
           </div>
           {seat.bot && onRemoveBot && (
             <button

@@ -16,6 +16,7 @@ export interface SeatInfo {
   frame?: string | null;
   /** A house bot. */
   bot?: boolean;
+  avatar?: string | null;
 }
 
 export interface HandPlayer {

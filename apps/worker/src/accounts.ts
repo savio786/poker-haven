@@ -5,6 +5,7 @@ import type { Env } from './env.js';
 import { appUrl, audit, clearSession, getCookie, issueSession, nowSec, recordIp, requireUser, type AppHono, type Ctx } from './http.js';
 import { passwordProblem, randomToken, sha256Hex } from './passwords.js';
 import { heavy } from './heavy-do.js';
+import { applyInvite } from './home.js';
 
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
 const NAME_RE = /^[A-Za-z0-9 _-]{2,20}$/;
@@ -92,6 +93,7 @@ export function registerAccountRoutes(app: AppHono) {
       ).bind(id, email, hash, display, role, Date.now()).run();
     }
     await recordIp(c, id);
+    await applyInvite(c.env, id, (b as { invite?: unknown }).invite);
     await sendVerification(c, { id, name: display, email });
     const token = await issueSession(c, { id, name: display });
     return c.json({ user: { id, name: display }, token });

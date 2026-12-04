@@ -3,6 +3,7 @@ import { api, type Session } from '../lib/api';
 import { useMe } from '../lib/me';
 import { ChipStack } from '../components/art';
 import { Page } from '../components/TopNav';
+import { clearInvite, pendingInvite } from '../lib/home';
 
 type Mode = 'signin' | 'register' | 'guest' | 'forgot';
 
@@ -50,9 +51,10 @@ export function AuthCard({ initialMode = 'signin', onDone }: { initialMode?: Mod
         mode === 'signin'
           ? await api<Session>('/auth/login', { body: { email, password } })
           : mode === 'register'
-            ? await api<Session>('/auth/register', { token: upgrading ? session?.token : undefined, body: { email, password, name, confirmed18: adult } })
+            ? await api<Session>('/auth/register', { token: upgrading ? session?.token : undefined, body: { email, password, name, confirmed18: adult, invite: pendingInvite() } })
             : await api<Session>('/guest', { body: { name } });
       setSession(s);
+      if (mode === 'register') clearInvite();
       await refresh();
       onDone?.();
     } catch (err) {
@@ -124,16 +126,44 @@ export function AuthCard({ initialMode = 'signin', onDone }: { initialMode?: Mod
   );
 }
 
+/** Spade Haven-style welcome page: logo, hostesses, and three big buttons that open the sign-in card. */
 export function SignInScreen() {
-  const mode = new URLSearchParams(location.hash.split('?')[1] ?? '').get('mode') === 'register' ? 'register' : 'signin';
-  const error = new URLSearchParams(location.hash.split('?')[1] ?? '').get('error');
+  const q = new URLSearchParams(location.hash.split('?')[1] ?? '');
+  const asked = q.get('mode');
+  const error = q.get('error');
+  const { me } = useMe();
+  const [mode, setMode] = useState<Mode | null>(me?.user.isGuest ? 'register' : asked === 'register' ? 'register' : asked === 'signin' ? 'signin' : null);
+  const invited = !!pendingInvite();
   return (
-    <Page>
-      <div className="flex flex-col items-center gap-4 py-6">
-        {error && <p className="rounded-xl bg-red-900/70 px-4 py-2 text-red-100">{error}</p>}
-        <AuthCard initialMode={mode} onDone={() => (location.hash = '#/')} />
+    <div className="sh-screen items-center justify-center">
+      <img src="/brand/hostess-left.webp" alt="" className="hostess-l pointer-events-none absolute bottom-0 left-0 hidden h-[88%] max-w-[34%] object-contain object-left-bottom md:block" />
+      <img src="/brand/hostess-right.webp" alt="" className="hostess-r pointer-events-none absolute bottom-0 right-0 hidden h-[88%] max-w-[34%] object-contain object-right-bottom md:block" />
+      <div className="relative z-[2] flex w-full max-w-lg flex-col items-center gap-4 overflow-y-auto px-4 py-6">
+        {mode ? (
+          <>
+            <AuthCard key={mode} initialMode={mode} onDone={() => (location.hash = '#/')} />
+            {!me?.user.isGuest && <button className="text-sm text-white/75 underline" onClick={() => setMode(null)}>‹ Back</button>}
+          </>
+        ) : (
+          <>
+            <svg viewBox="0 0 64 64" className="h-24 w-24 drop-shadow-[0_0_18px_rgba(255,200,61,.6)] sm:h-32 sm:w-32" aria-hidden>
+              <circle cx="32" cy="32" r="29" fill="#7a1430" stroke="#efc35e" strokeWidth="4" />
+              {Array.from({ length: 8 }, (_, i) => <rect key={i} x="30" y="3" width="4" height="8" fill="#fbf1dc" transform={`rotate(${i * 45} 32 32)`} />)}
+              <path d="M32 17c-5 8-13 12-13 19a7 7 0 0 0 12 4l-3 8h8l-3-8a7 7 0 0 0 12-4c0-7-8-11-13-19z" fill="#fbf1dc" />
+            </svg>
+            <h1 className="gold-text text-center text-[clamp(64px,13vw,120px)] leading-[.85] drop-shadow-[0_6px_0_#5a2c00]">POKER<br />HAVEN</h1>
+            <p className="text-center text-lg text-white/85">Texas Hold'em with friends. Free coins every day.<br /><span className="text-sm text-white/65">Play money only, never real money.</span></p>
+            {invited && <p className="rounded-full bg-[#34d86b]/20 px-4 py-1 text-center text-sm text-[#b9ffd0]">You were invited! Create an account to get your welcome coins.</p>}
+            {error && <p role="alert" className="rounded-xl bg-red-900/70 px-4 py-2 text-red-100">{error}</p>}
+            <div className="mt-2 flex w-full max-w-sm flex-col gap-3">
+              <button className="sh-pill w-full" style={{ minHeight: 62, fontSize: 30 }} onClick={() => setMode('signin')}>✉ SIGN IN WITH EMAIL</button>
+              <button className="sh-pill gold w-full" style={{ minHeight: 62, fontSize: 30 }} onClick={() => setMode('register')}>NEW PLAYER? REGISTER</button>
+              <button className="mt-1 font-display text-2xl tracking-widest text-white/85 underline decoration-white/40 underline-offset-4 hover:text-white" onClick={() => setMode('guest')}>CONTINUE AS GUEST</button>
+            </div>
+          </>
+        )}
       </div>
-    </Page>
+    </div>
   );
 }
 

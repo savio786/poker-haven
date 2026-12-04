@@ -11,6 +11,7 @@ import { announceRegistration, notifyResults, sendStartReminders } from './notif
 import { awardTournament, ensureSeason } from './rewards.js';
 import { clock, scanner } from './heavy-do.js';
 import { polishHandler } from './coach-ai.js';
+import { CUSTOM_TABLE, customConfig, registerHomeRoutes } from './home.js';
 import { TABLES } from './tables.js';
 import { defaultStructure, nextWeeklyStart } from './director.js';
 import type { TournamentMeta } from './tournament-do.js';
@@ -21,7 +22,7 @@ export { HeavyDO } from './heavy-do.js';
 
 /** Tournament tables are created by their tournament: "<tournamentId>-t<number>". */
 const TOURNAMENT_TABLE = /^[a-z0-9-]{3,60}-t\d{1,4}$/;
-const isTableId = (id: string) => !!TABLES[id] || TOURNAMENT_TABLE.test(id);
+const isTableId = (id: string) => !!TABLES[id] || TOURNAMENT_TABLE.test(id) || CUSTOM_TABLE.test(id);
 const TOURNAMENT_ID = /^[a-z0-9-]{3,60}$/;
 
 const app = new Hono<App>();
@@ -137,6 +138,12 @@ app.post('/api/v1/ws-ticket', async (c) => {
   }
   const tableId = typeof body.tableId === 'string' ? body.tableId : '';
   if (!isTableId(tableId)) return c.json({ error: 'unknown table' }, 404);
+  if (CUSTOM_TABLE.test(tableId)) {
+    // Player-made tables: make sure it exists and its table has its settings before anyone connects.
+    const config = await customConfig(c.env, tableId);
+    if (!config) return c.json({ error: 'unknown table' }, 404);
+    await c.env.TABLE.get(c.env.TABLE.idFromName(tableId)).initCustomTable(config);
+  }
   await recordIp(c, u.id);
   const ticket = await signToken(
     { sub: u.id, name: u.name, typ: 'ws', tableId, nonce: crypto.randomUUID(), exp: nowSec() + TICKET_SECONDS },
@@ -160,6 +167,8 @@ app.get('/api/v1/tables/:tableId/ws', async (c) => {
     `SELECT c.asset_key FROM user_cosmetics uc JOIN cosmetics c ON c.id = uc.cosmetic_id WHERE uc.user_id = ?1 AND uc.equipped = 1 AND c.kind = 'chip_set'`,
   ).bind(claims.sub).first<{ asset_key: string }>();
   headers.set('x-user-frame', frame?.asset_key ?? 'none');
+  const pic = await c.env.DB.prepare(`SELECT avatar FROM users WHERE id = ?1`).bind(claims.sub).first<{ avatar: string | null }>();
+  headers.set('x-user-avatar', pic?.avatar ?? '');
   headers.set('x-ticket-nonce', claims.nonce);
   headers.set('x-ticket-exp', String(claims.exp));
   const stub = c.env.TABLE.get(c.env.TABLE.idFromName(tableId));
@@ -197,6 +206,8 @@ app.get('/api/v1/me/hands', async (c) => {
   ).bind(u.id).all();
   return c.json({ hands: results });
 });
+
+registerHomeRoutes(app);
 
 /* ---------- coach ---------- */
 

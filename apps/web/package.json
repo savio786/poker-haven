@@ -11,6 +11,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource/bebas-neue": "^5.3.0",
+    "@fontsource/rubik": "^5.3.0",
     "@poker-haven/engine": "*",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

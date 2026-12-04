@@ -148,3 +148,18 @@ export function Lobby({ onJoin }: { onJoin: (tableId: string) => void }) {
     </Page>
   );
 }
+
+/** The tournament page (TOURNAMENT on the start page). */
+export function TournamentsScreen() {
+  const { session } = useMe();
+  return (
+    <Page>
+      <div className="flex flex-col items-center gap-6 py-4">
+        <h1 className="gold-text text-center text-6xl leading-none">WEEKLY TOURNAMENT</h1>
+        <p className="max-w-2xl text-center text-cream/85">Free to enter, every Saturday at 8 PM Eastern. Everyone starts with the same stack; the last player standing wins the week.</p>
+        <TournamentList session={session} />
+      </div>
+    </Page>
+  );
+}
+

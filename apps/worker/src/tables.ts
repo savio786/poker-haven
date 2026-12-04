@@ -17,6 +17,7 @@ export const TABLES: Record<string, TableConfig> = {
   'haven-1': {
     ...base,
     tableId: 'haven-1',
+    city: 'Las Vegas',
     name: 'Haven Lounge 50/100',
     blinds: { smallBlind: 50, bigBlind: 100, ante: 0 },
     minBuyIn: 2_000,
@@ -26,6 +27,7 @@ export const TABLES: Record<string, TableConfig> = {
   'haven-2': {
     ...base,
     tableId: 'haven-2',
+    city: 'Monaco',
     name: 'Bomb Pot Room 100/200',
     blinds: { smallBlind: 100, bigBlind: 200, ante: 0 },
     minBuyIn: 4_000,
@@ -36,6 +38,7 @@ export const TABLES: Record<string, TableConfig> = {
     ...base,
     maxSeats: 6,
     tableId: 'haven-practice',
+    city: 'Practice',
     name: 'Practice Table 10/20',
     blinds: { smallBlind: 10, bigBlind: 20, ante: 0 },
     minBuyIn: 400,
@@ -49,6 +52,7 @@ export const TABLES: Record<string, TableConfig> = {
     ...base,
     maxSeats: 2,
     tableId: 'haven-hu',
+    city: 'Miami',
     name: 'Heads-Up 25/50',
     blinds: { smallBlind: 25, bigBlind: 50, ante: 0 },
     minBuyIn: 1_000,

@@ -34,6 +34,8 @@ export interface User {
   name: string;
   /** Equipped avatar frame cosmetic ('none', 'gold', 'diamond'). */
   frame?: string | null;
+  /** Chosen picture key (e.g. 'c07'), or null for initials. */
+  avatar?: string | null;
 }
 
 export interface TableConfig {
@@ -58,6 +60,10 @@ export interface TableConfig {
   timeoutsBeforeSitOut: number;
   /** A player sitting out this long loses the seat (frees seats held by people who walked away). */
   sitOutLimitMs: number;
+  /** The city a table belongs to (lobby picture, ring collected for winning there). */
+  city?: string;
+  /** Who created this table from the lobby (player-made tables only). */
+  createdBy?: string;
   /** A practice table: bots fill it when someone sits, and players see win-chance hints. */
   practice?: boolean;
   /** 'ring' (players sit and leave freely) or 'tournament' (the tournament director seats everyone). */
@@ -81,6 +87,7 @@ export interface SeatState {
   /** When this player started sitting out; null while playing. */
   sittingOutSince?: number | null;
   frame?: string | null;
+  avatar?: string | null;
   /** A house bot (cash tables only). */
   bot?: boolean;
 }
@@ -331,6 +338,7 @@ export class TableRoom {
       userId: user.id,
       name: user.name,
       frame: user.frame ?? null,
+      avatar: user.avatar ?? null,
       stack: buyIn,
       sittingOut: false,
       leaving: false,
@@ -912,7 +920,7 @@ export class TableRoom {
   }
 
   private publicSeat(x: SeatState) {
-    return { seat: x.seat, userId: x.userId, name: x.name, stack: x.stack, sittingOut: x.sittingOut, connected: x.connected, leaving: x.leaving, frame: x.frame ?? null, bot: !!x.bot };
+    return { seat: x.seat, userId: x.userId, name: x.name, stack: x.stack, sittingOut: x.sittingOut, connected: x.connected, leaving: x.leaving, frame: x.frame ?? null, avatar: x.avatar ?? null, bot: !!x.bot };
   }
 
   private seatOf(userId: string): SeatState | undefined {

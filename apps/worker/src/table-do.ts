@@ -56,7 +56,7 @@ export class TableDO extends DurableObject<Env> {
   override async fetch(req: Request): Promise<Response> {
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
     const tableId = req.headers.get('x-table-id')!;
-    const user: User = { id: req.headers.get('x-user-id')!, name: req.headers.get('x-user-name')!, frame: req.headers.get('x-user-frame') ?? 'none' };
+    const user: User = { id: req.headers.get('x-user-id')!, name: req.headers.get('x-user-name')!, frame: req.headers.get('x-user-frame') ?? 'none', avatar: req.headers.get('x-user-avatar') || null };
     const nonce = req.headers.get('x-ticket-nonce')!;
     const exp = Number(req.headers.get('x-ticket-exp'));
     let room: TableRoom;
@@ -138,6 +138,14 @@ export class TableDO extends DurableObject<Env> {
 
   /* ---------- tournament director RPC ---------- */
 
+  /** Player-made tables: the Worker sends the settings before the first socket connects. Idempotent. */
+  async initCustomTable(config: TableConfig): Promise<void> {
+    if (this.room || (await this.ctx.storage.get('room'))) return;
+    await this.ctx.storage.put('tableId', config.tableId);
+    const room = this.makeRoom(newRoomState(config));
+    await this.ctx.storage.put('room', room.state);
+  }
+
   async initTournamentTable(config: TableConfig): Promise<void> {
     if (this.room || (await this.ctx.storage.get('room'))) return;
     await this.ctx.storage.put('tableId', config.tableId);
@@ -210,6 +218,26 @@ export class TableDO extends DurableObject<Env> {
   /* ---------- effects ---------- */
 
   /** Save first, then send: a crash between the two never loses an action players saw. */
+  /** Tells the lobby who is sitting here (only when the seats actually change). */
+  private lastPresence = '';
+  private async writePresence(room: TableRoom): Promise<void> {
+    const seats = Object.values(room.state.seats)
+      .sort((a, b) => a.seat - b.seat)
+      .map((x) => ({ seat: x.seat, userId: x.userId, name: x.name, bot: !!x.bot, avatar: x.avatar ?? null, stack: x.stack }));
+    const sig = JSON.stringify(seats.map((x) => [x.seat, x.userId, x.avatar]));
+    if (sig === this.lastPresence) return;
+    this.lastPresence = sig;
+    try {
+      await this.env.DB.prepare(
+        `INSERT INTO table_presence (table_id, seats_json, hand_no, updated_at) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT (table_id) DO UPDATE SET seats_json = ?2, hand_no = ?3, updated_at = ?4`,
+      ).bind(room.state.config.tableId, JSON.stringify(seats), room.state.handNo, Date.now()).run();
+    } catch (e) {
+      this.lastPresence = '';
+      console.warn('presence write failed', e);
+    }
+  }
+
   private async apply(effects: Effects): Promise<void> {
     const room = this.room!;
     room.state.pendingRecords.push(...effects.records);
@@ -240,6 +268,7 @@ export class TableDO extends DurableObject<Env> {
       }
     }
 
+    if (room.state.config.mode !== 'tournament') this.ctx.waitUntil(this.writePresence(room));
     if (effects.report) await this.reportToDirector(effects.report);
   }
 }
