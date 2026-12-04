@@ -225,3 +225,40 @@
 
 .hostess-l { -webkit-mask-image: linear-gradient(to right, #000 55%, transparent); mask-image: linear-gradient(to right, #000 55%, transparent); }
 .hostess-r { -webkit-mask-image: linear-gradient(to left, #000 55%, transparent); mask-image: linear-gradient(to left, #000 55%, transparent); }
+
+/* ---------- ONLINE LOBBY icon: spinning globe, gold ring and orbiting cards (from Spade Haven) ---------- */
+.globe-wrap { position: relative; display: grid; place-items: center; width: 100%; height: 100%; }
+.globe-wrap > * { grid-area: 1 / 1; }
+.globe-fx { width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.globe-canvas { width: 92%; height: 92%; animation: glBreath 2.5s ease-in-out infinite; }
+@keyframes glBreath { 50% { transform: scale(1.04); } }
+.globe-fx .gl-ripple { transform-origin: 60px 60px; opacity: 0; animation: glRipple 2.5s ease-out infinite; filter: drop-shadow(0 0 4px #6fc0ff); }
+@keyframes glRipple { 0% { transform: scale(.88); opacity: .9; } 100% { transform: scale(1.3); opacity: 0; } }
+.globe-fx .gl-ripple.r1 { animation-delay: .83s; } .globe-fx .gl-ripple.r2 { animation-delay: 1.67s; }
+.globe-fx .gl-spark { transform-box: fill-box; transform-origin: center; opacity: 0; animation: paSpark 2.5s ease-in-out infinite; }
+.globe-fx .gl-spark.s1 { animation-delay: .83s; } .globe-fx .gl-spark.s2 { animation-delay: 1.67s; }
+@keyframes paSpark { 0%, 100% { opacity: 0; transform: scale(.3) rotate(0); } 30% { opacity: 1; transform: scale(1.1) rotate(45deg); } 60% { opacity: 0; transform: scale(.4) rotate(90deg); } }
+.globe-orbit { position: relative; width: 100%; height: 100%; display: grid; place-items: center; }
+.globe-orbit > * { grid-area: 1 / 1; }
+.orbit-globe { width: 80%; height: 80%; display: grid; place-items: center; z-index: 1; filter: drop-shadow(0 8px 10px rgba(0,0,0,.5)); }
+.orbit-ring { width: 104%; height: 104%; border-radius: 50%; border: calc(var(--r) * .028) solid #ffd45a; box-shadow: 0 0 14px rgba(255,200,70,.7), inset 0 0 8px rgba(120,70,0,.7); transform: rotate(-24deg) scaleY(.36); pointer-events: none; }
+.orbit-ring.back { z-index: 0; clip-path: inset(0 0 50% 0); opacity: .75; }
+.orbit-ring.front { z-index: 2; clip-path: inset(50% 0 0 0); }
+.orbit-cards { position: relative; width: 0; height: 0; z-index: 3; animation: orbitSpin 14s linear infinite; }
+.orbit-cards i { --cw: calc(var(--r) * .112); position: absolute; left: calc(var(--cw) * -.5); top: calc(var(--cw) * -.68); width: var(--cw); height: calc(var(--cw) * 1.36); display: block; }
+.oc { width: 100%; height: 100%; border-radius: 22%; display: grid; place-items: center; font: 400 calc(var(--r) * .08)/1 system-ui, sans-serif; background: linear-gradient(160deg, #fff, #e6e9f5); border: 2px solid #ffd45a; box-shadow: 0 3px 5px rgba(0,0,0,.5); animation: orbitSpin 14s linear infinite reverse; }
+.oc.red { color: #d3202e; } .oc.blue { color: #1f5fd6; } .oc.dark { color: #20243a; }
+@keyframes orbitSpin { to { transform: rotate(360deg); } }
+.ring-btn:hover .orbit-cards, .ring-btn:hover .oc { animation-duration: 6s; }
+.ring-btn.blue .ring-label { position: relative; overflow: hidden; }
+.ring-btn.blue .ring-label::after { content: ''; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.45), transparent); animation: paLabel 3.1s ease-in-out infinite .5s; }
+@keyframes paLabel { 0%, 55% { left: -60%; } 100% { left: 130%; } }
+/* four spade bolts on the chrome ring, as in Spade Haven */
+.ring-bolt { border-radius: 26%; background: linear-gradient(135deg, #ffffff, #b6bbd4 45%, #6e7496); color: #2d3150; box-shadow: inset 0 1px 0 #fff, 0 3px 6px rgba(0,0,0,.5); font-style: normal; }
+.ring-bolt > span { display: block; transform: rotate(-45deg); }
+.ring-bolt.b0 { top: -1%; }
+.ring-bolt.b1 { bottom: 4%; left: 1%; }
+.ring-bolt.b2 { bottom: 4%; right: 1%; }
+.ring-bolt.b3 { top: 8%; left: 1%; transform: rotate(45deg); }
+.wheel-open .globe-canvas, .wheel-open .globe-fx *, .wheel-open .orbit-cards, .wheel-open .oc, .wheel-open .ring-label::after { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) { .globe-canvas, .globe-fx *, .orbit-cards, .oc, .ring-btn.blue .ring-label::after { animation: none !important; } }

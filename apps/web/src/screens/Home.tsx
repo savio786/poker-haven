@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { MegaWheel, WheelArt } from '../components/MegaWheel';
 import { ProfileCard } from '../components/ProfileCard';
+import { GlobeOrbit } from '../components/GlobeOrbit';
 import { api, type Session } from '../lib/api';
 import { clock, Coin, fmt, PlayerPic, short, type HomeData } from '../lib/home';
 import { useMe } from '../lib/me';
@@ -162,15 +163,15 @@ export function Home({ session }: { session: Session }) {
 
         <div className="sh-rings">
           <button className="ring-btn green" onClick={playNow}>
-            <div className="ring"><div className="ring-inner"><img className="ring-art" src="/ui/lobby/play.webp" alt="" /></div><i className="ring-bolt b0" /><i className="ring-bolt b1" /><i className="ring-bolt b2" /></div>
+            <div className="ring"><div className="ring-inner"><img className="ring-art" src="/ui/lobby/play.webp" alt="" /></div>{[0, 1, 2, 3].map((k) => <i key={k} className={`ring-bolt b${k}`}><span>{'\u2660\uFE0E'}</span></i>)}</div>
             <span className="ring-label">PLAY NOW</span>
           </button>
           <button className="ring-btn blue" onClick={() => (location.hash = '/lobby')}>
-            <div className="ring"><div className="ring-inner"><img className="ring-art" src="/ui/lobby/globe.webp" alt="" /></div><i className="ring-bolt b0" /><i className="ring-bolt b1" /><i className="ring-bolt b2" /></div>
+            <div className="ring"><div className="ring-inner"><GlobeOrbit /></div>{[0, 1, 2, 3].map((k) => <i key={k} className={`ring-bolt b${k}`}><span>{'\u2660\uFE0E'}</span></i>)}</div>
             <span className="ring-label">ONLINE LOBBY</span>
           </button>
           <button className="ring-btn purple" onClick={() => (location.hash = '/tournaments')}>
-            <div className="ring"><div className="ring-inner"><img className="ring-art" src="/ui/trophy.webp" alt="" /></div><i className="ring-bolt b0" /><i className="ring-bolt b1" /><i className="ring-bolt b2" /></div>
+            <div className="ring"><div className="ring-inner"><img className="ring-art" src="/ui/trophy.webp" alt="" /></div>{[0, 1, 2, 3].map((k) => <i key={k} className={`ring-bolt b${k}`}><span>{'\u2660\uFE0E'}</span></i>)}</div>
             <span className="ring-label">TOURNAMENT</span>
             <span className="ring-badge">SATURDAYS 8 PM</span>
           </button>
