@@ -44,7 +44,7 @@ export function Seat({ seat, player, isMe, turn, now, style, deal, portrait, han
   const folded = !!player?.folded;
   const label = player?.lastAction && !handOver ? ACTION_LABEL[player.lastAction.kind] : undefined;
   const showFaces = !!player?.cards;
-  const cardW = isMe ? (portrait ? 5.4 : 5.4) : showFaces ? (portrait ? 4.4 : 3.6) : portrait ? 3.4 : 2.7;
+  const cardW = isMe ? (portrait ? 6.4 : 6.4) : showFaces ? (portrait ? 5 : 4.2) : portrait ? 3.8 : 3.1;
   const won = player?.won;
 
   const cards = player && !folded && (

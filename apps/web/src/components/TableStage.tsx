@@ -171,10 +171,10 @@ export function TableStage({
           const usedByWinner = handOver && c && winners.some((w) => hand?.players[w.seat]?.best5?.includes(c));
           return c ? (
             <div key={`${hand!.handId}-${c}`} className="flip-in" style={{ animationDelay: `${(i < 3 ? i : 0) * 110}ms` }}>
-              <PlayingCard card={c} w={L.portrait ? 6.4 : 5.2} highlight={!!usedByWinner} />
+              <PlayingCard card={c} w={L.portrait ? 7.4 : 6.2} highlight={!!usedByWinner} />
             </div>
           ) : (
-            <div key={i} className="rounded-[calc(var(--u)*0.55)] border border-white/10 bg-black/15" style={{ width: `calc(var(--u) * ${L.portrait ? 6.4 : 5.2})`, height: `calc(var(--u) * ${(L.portrait ? 6.4 : 5.2) * 1.4})` }} />
+            <div key={i} className="rounded-[calc(var(--u)*0.55)] border border-white/10 bg-black/15" style={{ width: `calc(var(--u) * ${L.portrait ? 7.4 : 6.2})`, height: `calc(var(--u) * ${(L.portrait ? 7.4 : 6.2) * 1.4})` }} />
           );
         })}
       </div>
