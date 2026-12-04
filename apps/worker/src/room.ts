@@ -64,6 +64,9 @@ export interface TableConfig {
   city?: string;
   /** Who created this table from the lobby (player-made tables only). */
   createdBy?: string;
+  /** House bot: when set, one bot joins so a lone player always has a game, and every bot
+   *  leaves once this many people are seated, to make room for more people. */
+  houseBot?: number;
   /** A practice table: bots fill it when someone sits, and players see win-chance hints. */
   practice?: boolean;
   /** 'ring' (players sit and leave freely) or 'tournament' (the tournament director seats everyone). */
@@ -350,6 +353,7 @@ export class TableRoom {
     this.broadcast({ t: 'seat_update', status: 'joined', ...this.publicSeat(seat) });
     // Practice tables fill themselves with bots, so there's always a game.
     if (c.practice && !Object.values(s.seats).some((x) => x.bot)) for (let i = 0; i < 3; i++) this.addBot(user, now);
+    this.balanceHouseBots(now);
     this.scheduleNextHand(now, c.nextHandDelayMs);
   }
 
@@ -445,20 +449,28 @@ export class TableRoom {
 
   /** A seated player asks for a bot to fill the next empty seat. */
   private addBot(user: User, now: number) {
-    const s = this.state;
-    const c = s.config;
+    const c = this.state.config;
     if (this.tournament) return this.send(user.id, err('not_allowed', 'bots only play at cash tables'), false);
     const me = this.seatOf(user.id);
     if (!me || me.bot) return this.send(user.id, err('not_seated', 'take a seat first, then add bots'), false);
+    if (c.houseBot && this.people().length >= c.houseBot) {
+      return this.send(user.id, err('not_allowed', `bots make room for people once ${c.houseBot} are playing`), false);
+    }
+    if (!this.seatBot(me.seat, now)) return this.send(user.id, err('table_full', 'there are no empty seats'), false);
+  }
+
+  /** Seat the next free house bot, going round the table from a seat so bots spread out naturally. */
+  private seatBot(fromSeat: number, now: number): boolean {
+    const s = this.state;
+    const c = s.config;
     const seated = new Set(Object.values(s.seats).map((x) => x.userId));
     const profile = BOTS.find((b) => !seated.has(b.id));
     let seatNo = 0;
-    // Fill seats going round the table from the player, so bots spread out naturally.
     for (let i = 1; i <= c.maxSeats; i++) {
-      const n = ((me.seat - 1 + i) % c.maxSeats) + 1;
+      const n = ((fromSeat - 1 + i) % c.maxSeats) + 1;
       if (!s.seats[n]) { seatNo = n; break; }
     }
-    if (!profile || !seatNo) return this.send(user.id, err('table_full', 'there are no empty seats'), false);
+    if (!profile || !seatNo) return false;
     const seat: SeatState = {
       seat: seatNo,
       userId: profile.id,
@@ -475,6 +487,26 @@ export class TableRoom {
     s.seats[seatNo] = seat;
     this.broadcast({ t: 'seat_update', status: 'joined', ...this.publicSeat(seat) });
     this.scheduleNextHand(now, c.nextHandDelayMs);
+    return true;
+  }
+
+  /** People (not bots) who are seated and not on their way out. */
+  private people(): SeatState[] {
+    return this.humans().filter((x) => !x.leaving);
+  }
+
+  /** House bot rule: a lone player gets a bot so the game starts; once enough people sit, bots leave. */
+  private balanceHouseBots(now: number) {
+    const c = this.state.config;
+    if (this.tournament || !c.houseBot) return;
+    const people = this.people();
+    const bots = Object.values(this.state.seats).filter((x) => x.bot && !x.leaving);
+    if (people.length >= c.houseBot) {
+      for (const b of bots) this.dismissBot(b, now);
+      return;
+    }
+    const playing = people.filter((x) => !x.sittingOut && x.stack > 0);
+    if (playing.length >= 1 && bots.length === 0) this.seatBot(playing[0]!.seat, now);
   }
 
   /** Any seated player can send a bot away (it leaves after the current hand). */
@@ -705,6 +737,7 @@ export class TableRoom {
       } else if (seat.stack === 0) this.removeSeat(seat, 'busted');
     }
     if (this.humans().length === 0) for (const seat of Object.values(s.seats)) if (seat.bot) this.removeSeat(seat, 'left');
+    this.balanceHouseBots(now);
     this.scheduleNextHand(now, delay);
   }
 
@@ -875,6 +908,7 @@ export class TableRoom {
     }
     // Bots go home when the last person leaves (so empty tables don't keep running).
     if (this.humans().length === 0) for (const seat of Object.values(s.seats)) if (seat.bot) this.dismissBot(seat, now);
+    this.balanceHouseBots(now);
   }
 
   private removeSeat(seat: SeatState, status: 'left' | 'busted' | 'moved') {

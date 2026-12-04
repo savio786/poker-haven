@@ -11,6 +11,8 @@ const base = {
   showdownDelayMs: 5_000,
   timeoutsBeforeSitOut: 2,
   sitOutLimitMs: 5 * 60_000,
+  /** One house bot keeps the game going until 4 people are seated. */
+  houseBot: 4,
 };
 
 export const TABLES: Record<string, TableConfig> = {
@@ -50,6 +52,7 @@ export const TABLES: Record<string, TableConfig> = {
   },
   'haven-hu': {
     ...base,
+    houseBot: undefined, // a heads-up table only has room for two people
     maxSeats: 2,
     tableId: 'haven-hu',
     city: 'Miami',

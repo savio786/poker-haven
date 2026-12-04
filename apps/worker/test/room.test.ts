@@ -12,7 +12,7 @@ const nextId = () => `action-${String(++ids).padStart(6, '0')}`;
 
 function makeRoom(over: Partial<TableConfig> = {}) {
   const rand = seededRandomInt(42);
-  const room = new TableRoom(newRoomState({ ...TABLES['haven-1']!, ...over }), {
+  const room = new TableRoom(newRoomState({ ...TABLES['haven-1']!, houseBot: undefined, ...over }), {
     deck: () => shuffle(newDeck(), rand),
     salt: () => 'test-salt',
     commit: deckCommitment,

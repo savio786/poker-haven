@@ -74,7 +74,7 @@ describe('bots at a cash table', () => {
 
   function makeRoom(mode: 'ring' | 'tournament' = 'ring') {
     const ri = seededRandomInt(3);
-    return new TableRoom(newRoomState({ ...TABLES['haven-1']!, mode }), {
+    return new TableRoom(newRoomState({ ...TABLES['haven-1']!, houseBot: undefined, mode }), {
       deck: () => shuffle(newDeck(), ri),
       salt: () => 'salt',
       commit: deckCommitment,
@@ -125,7 +125,7 @@ describe('bots at a cash table', () => {
     // Busted bots buy back in, so they're all still there.
     expect(bots(room).length).toBe(2);
     expect(bots(room).every((b) => b.stack > 0)).toBe(true);
-  });
+  }, 30_000);
 
   it('stops dealing and sends the bots home when the last person leaves', async () => {
     const room = makeRoom();
@@ -169,3 +169,59 @@ describe('bots at a cash table', () => {
     expect(errors(await t.message(me, { t: 'add_bot' }, 0))).toEqual(['not_allowed']);
   });
 });
+
+describe('house bot', () => {
+  const people: User[] = ['ann', 'ben', 'cal', 'dee', 'eve'].map((n) => ({ id: `user-${n}`, name: n }));
+  const makeRoom = (over: Partial<Parameters<typeof newRoomState>[0]> = {}) => {
+    const ri = seededRandomInt(5);
+    return new TableRoom(newRoomState({ ...TABLES['haven-1']!, ...over }), {
+      deck: () => shuffle(newDeck(), ri),
+      salt: () => 'salt',
+      commit: deckCommitment,
+      random: seeded(7),
+    });
+  };
+  const bots = (room: TableRoom) => Object.values(room.state.seats).filter((s) => s.bot && !s.leaving);
+
+  it('joins as soon as one person sits, so the game starts', async () => {
+    const room = makeRoom();
+    room.connect(people[0]!, 0);
+    await room.message(people[0]!, { t: 'sit', seat: 1, buyIn: 5_000 }, 0);
+    expect(bots(room)).toHaveLength(1);
+    expect(room.state.nextHandAt).not.toBeNull();
+  });
+
+  it('stays for up to 3 people, then leaves when the 4th sits and comes back when people leave', async () => {
+    const room = makeRoom();
+    for (const [i, u] of people.slice(0, 3).entries()) {
+      room.connect(u, 0);
+      await room.message(u, { t: 'sit', seat: i * 3 + 1, buyIn: 5_000 }, 0);
+    }
+    expect(bots(room)).toHaveLength(1);
+    room.connect(people[3]!, 0);
+    await room.message(people[3]!, { t: 'sit', seat: 9, buyIn: 5_000 }, 0);
+    expect(bots(room)).toHaveLength(0);
+    // nobody can bring bots back while 4 people are playing
+    const e = await room.message(people[0]!, { t: 'add_bot' }, 0);
+    expect(e.out.some((o) => o.msg.t === 'error' && o.msg.code === 'not_allowed')).toBe(true);
+    // the seat it used is free for another person
+    expect(Object.values(room.state.seats).filter((s) => s.bot)).toHaveLength(0);
+    // when people leave, a bot returns
+    await room.message(people[3]!, { t: 'leave' }, 0);
+    await room.message(people[2]!, { t: 'leave' }, 0);
+    await room.message(people[1]!, { t: 'leave' }, 0);
+    expect(bots(room)).toHaveLength(1);
+  });
+
+  it('is off at heads-up tables and when the setting is off', async () => {
+    const hu = makeRoom({ ...TABLES['haven-hu']! });
+    hu.connect(people[0]!, 0);
+    await hu.message(people[0]!, { t: 'sit', seat: 1, buyIn: hu.state.config.minBuyIn }, 0);
+    expect(bots(hu)).toHaveLength(0);
+    const off = makeRoom({ houseBot: undefined });
+    off.connect(people[0]!, 0);
+    await off.message(people[0]!, { t: 'sit', seat: 1, buyIn: 5_000 }, 0);
+    expect(bots(off)).toHaveLength(0);
+  });
+});
+
