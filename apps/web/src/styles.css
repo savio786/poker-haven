@@ -136,3 +136,23 @@ input[type='range'].bet-slider::-moz-range-thumb { width: 22px; height: 22px; bo
 }
 .coin-fly { left: 0; top: 0; opacity: 0; animation: coin-fly 1.05s cubic-bezier(.35,.1,.3,1) both; filter: drop-shadow(0 3px 4px rgba(0,0,0,.6)) drop-shadow(0 0 6px rgba(255,200,61,.6)); }
 @media (prefers-reduced-motion: reduce) { .coin-fly { animation-duration: .01s; } }
+
+/* Chrome ring around each player's picture (gold and glowing on their turn) */
+.seat-ring { background: conic-gradient(from 30deg, #ffffff, #8c93b8, #eef0fb, #5c6285, #ffffff, #9aa1c4, #ffffff); }
+.seat-ring-turn { background: conic-gradient(from 30deg, #fff6c2, #e0a000, #fff1a8, #a86a00, #fff6c2, #e8b84a, #fff6c2); box-shadow: 0 0 0 calc(var(--u) * 0.14) rgba(0,0,0,0.6), 0 0 calc(var(--u) * 2.2) rgba(255,200,61,0.75) !important; }
+
+/* Tips and gifts */
+@keyframes gift-fly {
+  0% { transform: translate(-50%, -50%) scale(.5); opacity: 0; }
+  12% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; }
+  55% { transform: translate(-50%, -50%) translate(calc(var(--dx) * .5), calc(var(--dy) * .5 - 40px)) scale(1.2); opacity: 1; }
+  90% { transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) scale(.6); opacity: 0; }
+}
+.gift-fly { opacity: 0; animation: gift-fly 1.3s cubic-bezier(.35,.1,.3,1) both; filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)); }
+.tip-heart { display: grid; place-items: center; padding-top: 4%; letter-spacing: .06em; text-shadow: 0 1px 2px #000;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 88'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ff8ad0'/%3E%3Cstop offset='1' stop-color='%23b0127a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M50 84C20 62 4 46 4 28 4 14 15 4 28 4c10 0 17 6 22 13C55 10 62 4 72 4c13 0 24 10 24 24 0 18-16 34-46 56z' fill='url(%23g)' stroke='%23ffe3f4' stroke-width='5'/%3E%3C/svg%3E") center/contain no-repeat;
+  filter: drop-shadow(0 0 8px rgba(255,80,180,.7)) drop-shadow(0 3px 4px rgba(0,0,0,.6)); animation: tipBeat 2.4s ease-in-out infinite; }
+.tip-heart:hover { filter: brightness(1.15) drop-shadow(0 0 12px rgba(255,80,180,.9)); }
+@keyframes tipBeat { 0%, 70%, 100% { scale: 1; } 78% { scale: 1.12; } 86% { scale: .98; } 92% { scale: 1.06; } }
+@media (prefers-reduced-motion: reduce) { .tip-heart { animation: none; } .gift-fly { animation-duration: .01s; } }

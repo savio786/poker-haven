@@ -29,8 +29,8 @@ export async function api<T>(path: string, opts: { token?: string; body?: unknow
     headers: { 'content-type': 'application/json', ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}) },
     body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
   });
-  const json = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new ApiError(res.status, json.error ?? `request failed (${res.status})`);
+  const json = (await res.json().catch(() => ({}))) as T & { error?: string; message?: string };
+  if (!res.ok) throw new ApiError(res.status, json.message ?? json.error ?? `request failed (${res.status})`);
   return json;
 }
 

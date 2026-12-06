@@ -109,6 +109,19 @@ export interface TableState {
   skew: number;
   history: HistoryHand[];
   notice: { id: number; text: string; tone: 'info' | 'error' | 'win' } | null;
+  /** Recent tips and gifts, for their animations. */
+  fx: FxEvent[];
+}
+
+export interface FxEvent {
+  id: string;
+  at: number;
+  kind: 'tip' | 'gift';
+  fromId: string;
+  from: string;
+  toId?: string;
+  gift?: 'drink' | 'rose' | 'chips';
+  amount?: number;
 }
 
 export const initialTableState = (me: TableState['me']): TableState => ({
@@ -122,6 +135,7 @@ export const initialTableState = (me: TableState['me']): TableState => ({
   skew: 0,
   history: [],
   notice: null,
+  fx: [],
 });
 
 /* ------------------------------------------------------------------ */
@@ -364,6 +378,9 @@ export function reduce(s: TableState, m: ServerMsg, clientNow: number): TableSta
     case 'hold':
       if (!s.table) return s;
       return { ...s, table: { ...s.table, hold: m.hold, holdReason: m.hold ? m.reason : null } };
+
+    case 'fx':
+      return { ...s, fx: [...s.fx.filter((e) => clientNow - e.at < 120_000), { ...(m as unknown as FxEvent), at: clientNow }].slice(-12) };
 
     case 'table_closed':
       if (!s.table) return s;

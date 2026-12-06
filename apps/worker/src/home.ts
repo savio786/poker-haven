@@ -177,7 +177,82 @@ type PresenceSeat = { seat: number; userId: string; name: string; bot: boolean; 
 
 /* ---------- routes ---------- */
 
+/* ---------- tipping the dealer and gifts for players ---------- */
+
+export const TIP_AMOUNTS = [10, 50, 100];
+export const GIFTS: Record<string, { cost: number; give: number; label: string }> = {
+  drink: { cost: 50, give: 0, label: 'a drink' },
+  rose: { cost: 100, give: 0, label: 'a rose' },
+  chips: { cost: 500, give: 500, label: '500 coins' },
+};
+const TABLE_ID = /^(haven-[a-z0-9-]{1,20}|c-[a-z]{4,12}-[a-z0-9]{5}|[a-z0-9-]{3,60}-t\d{1,4})$/;
+
+/** Take coins if the player has enough. Returns the new balance, or null when they're short. */
+async function spend(env: Env, userId: string, kind: string, amount: number): Promise<number | null> {
+  const r = await env.DB.prepare(`UPDATE users SET chip_balance = chip_balance - ?2 WHERE id = ?1 AND chip_balance >= ?2 RETURNING chip_balance`).bind(userId, amount).first<{ chip_balance: number }>();
+  if (!r) return null;
+  await env.DB.prepare(`INSERT INTO coin_grants (id, user_id, kind, amount, created_at) VALUES (?1, ?2, ?3, ?4, ?5)`).bind(crypto.randomUUID(), userId, kind, -amount, Date.now()).run();
+  return r.chip_balance;
+}
+
+/** One tip or gift every few seconds per player, so nobody floods the table. */
+async function tooSoon(env: Env, userId: string): Promise<boolean> {
+  const r = await env.DB.prepare(`SELECT MAX(created_at) AS t FROM coin_grants WHERE user_id = ?1 AND kind IN ('tip', 'gift')`).bind(userId).first<{ t: number | null }>();
+  return !!r?.t && Date.now() - r.t < 4_000;
+}
+
 export function registerHomeRoutes(app: AppHono) {
+  /** Tip the dealer: a few coins, and she thanks you in front of the table. */
+  app.post('/api/v1/tables/:id/tip', async (c) => {
+    const u = await requireUser(c);
+    if (u instanceof Response) return u;
+    const tableId = c.req.param('id');
+    const b = await c.req.json<{ amount?: number }>().catch(() => ({}) as { amount?: number });
+    const amount = Number(b.amount);
+    if (!TABLE_ID.test(tableId) || !TIP_AMOUNTS.includes(amount)) return c.json({ error: 'bad_request', message: 'Choose a tip of 10, 50 or 100 coins.' }, 400);
+    const stub = c.env.TABLE.get(c.env.TABLE.idFromName(tableId));
+    const p = await stub.presence(u.id);
+    if (!p.here) return c.json({ error: 'not_here', message: 'Open the table to tip the dealer.' }, 409);
+    if (await tooSoon(c.env, u.id)) return c.json({ error: 'slow_down', message: 'One moment, the dealer is still saying thank you.' }, 429);
+    const coins = await spend(c.env, u.id, 'tip', amount);
+    if (coins === null) return c.json({ error: 'not_enough', message: "You don't have enough coins for that tip." }, 402);
+    await stub.fx({ kind: 'tip', fromId: u.id, from: p.name ?? u.name, amount });
+    return c.json({ coins });
+  });
+
+  /** Send another player a drink, a rose or coins. */
+  app.post('/api/v1/tables/:id/gift', async (c) => {
+    const u = await requireUser(c);
+    if (u instanceof Response) return u;
+    const tableId = c.req.param('id');
+    const b = await c.req.json<{ to?: string; gift?: string }>().catch(() => ({}) as { to?: string; gift?: string });
+    const g = b.gift ? GIFTS[b.gift] : undefined;
+    if (!TABLE_ID.test(tableId) || !g || typeof b.to !== 'string' || b.to === u.id) return c.json({ error: 'bad_request', message: 'Pick a gift and a player.' }, 400);
+    const stub = c.env.TABLE.get(c.env.TABLE.idFromName(tableId));
+    const p = await stub.presence(u.id, b.to);
+    if (!p.here) return c.json({ error: 'not_here', message: 'Open the table to send gifts.' }, 409);
+    if (!p.otherSeated) return c.json({ error: 'not_seated', message: 'That player has left the table.' }, 409);
+    if (g.give && p.otherBot) return c.json({ error: 'bot', message: "House bots can't keep coins, but they'd love a drink!" }, 400);
+    if (await tooSoon(c.env, u.id)) return c.json({ error: 'slow_down', message: 'One gift at a time, please.' }, 429);
+    if (g.give) {
+      const today = await c.env.DB.prepare(`SELECT COUNT(*) AS n FROM coin_grants WHERE user_id = ?1 AND kind = 'gift' AND amount = ?2 AND created_at > ?3`).bind(u.id, -g.cost, Date.now() - 24 * HOUR).first<{ n: number }>();
+      if ((today?.n ?? 0) >= 10) return c.json({ error: 'limit', message: 'You can send coins 10 times a day.' }, 429);
+    }
+    const coins = await spend(c.env, u.id, 'gift', g.cost);
+    if (coins === null) return c.json({ error: 'not_enough', message: "You don't have enough coins for that gift." }, 402);
+    if (g.give) await grant(c.env, b.to, 'gift_received', g.give);
+    await stub.fx({ kind: 'gift', fromId: u.id, from: p.name ?? u.name, toId: b.to, gift: b.gift });
+    return c.json({ coins });
+  });
+
+  /** Your coins, for the tip and gift menus. */
+  app.get('/api/v1/me/coins', async (c) => {
+    const u = await requireUser(c);
+    if (u instanceof Response) return u;
+    const r = await c.env.DB.prepare(`SELECT chip_balance FROM users WHERE id = ?1`).bind(u.id).first<{ chip_balance: number }>();
+    return c.json({ coins: r?.chip_balance ?? 0 });
+  });
+
   /** Everything the start page needs in one call. */
   app.get('/api/v1/home', async (c) => {
     const u = await requireUser(c);

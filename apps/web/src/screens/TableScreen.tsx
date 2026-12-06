@@ -8,6 +8,7 @@ import { CasinoBackdrop, Logo } from '../components/art';
 import { LANDSCAPE, PORTRAIT } from '../components/geometry';
 import { BuyInDialog, HistoryPanel, Toast } from '../components/Panels';
 import { TableStage } from '../components/TableStage';
+import { api } from '../lib/api';
 import { PracticeCoach } from '../components/Coach';
 
 function useNow(active: boolean) {
@@ -76,6 +77,14 @@ export function TableScreen({
   /** A one-off message to show, e.g. "You moved to table 4". */
   notice?: { key: number; text: string } | null;
 }) {
+  /** Tips and gifts go over plain HTTP: the server takes the coins, then shows the moment to the whole table. */
+  async function sendFx(kind: 'tip' | 'gift', body: Record<string, unknown>) {
+    try {
+      await api(`/tables/${tableId}/${kind}`, { token: session.token, body });
+    } catch (e) {
+      setMoveToast({ id: Date.now(), text: (e as Error).message, tone: 'error' });
+    }
+  }
   const t = useTable(tableId, session);
   const { state, connection } = t;
   const now = useNow(!!state.turn);
@@ -98,7 +107,7 @@ export function TableScreen({
 
   const me = state.mySeat !== null ? state.seats[state.mySeat] : null;
   const isTournament = state.table?.mode === 'tournament';
-  const [moveToast, setMoveToast] = useState<{ id: number; text: string; tone: 'info' } | null>(null);
+  const [moveToast, setMoveToast] = useState<{ id: number; text: string; tone: 'info' | 'error' } | null>(null);
   useEffect(() => {
     if (notice) setMoveToast({ id: notice.key, text: notice.text, tone: 'info' });
   }, [notice?.key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -165,7 +174,7 @@ export function TableScreen({
       {/* Table */}
       <main ref={ref} className="relative z-10 flex min-h-0 flex-1 items-center justify-center px-1 pt-2">
         <PracticeCoach state={state} />
-        {width > 0 && state.table && <TableStage state={state} layout={L} width={width} now={now} onSit={setSitAt} onRemoveBot={t.removeBot} />}
+        {width > 0 && state.table && <TableStage state={state} layout={L} width={width} now={now} onSit={setSitAt} onRemoveBot={t.removeBot} onTip={(amount) => sendFx('tip', { amount })} onGift={(to, gift) => sendFx('gift', { to, gift })} />}
         {!state.table && <p className="font-display text-2xl text-cream/70">Joining table…</p>}
         {me?.sittingOut && (
           <div className="absolute bottom-4 left-1/2 z-20 -translate-x-1/2">

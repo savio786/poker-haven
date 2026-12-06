@@ -37,9 +37,26 @@ export interface SeatProps {
   handOver: boolean;
   /** Shown on bots when the viewer is seated: sends the bot away. */
   onRemoveBot?: () => void;
+  /** Avatar diameter in table units (bigger when the table has fewer seats). */
+  size: number;
+  /** Your chance of winning this hand (0-1), shown as a hand strength bar under your seat. */
+  strength?: number | null;
+  /** Opens the gift menu for this player. */
+  onGift?: () => void;
+  /** The gift this player was sent most recently (shown for a while). */
+  gift?: string;
 }
 
-export function Seat({ seat, player, isMe, turn, now, style, deal, portrait, handOver, onRemoveBot }: SeatProps) {
+/** Plain-words label and colour for a win chance. */
+export function strengthLabel(x: number): { text: string; color: string } {
+  if (x >= 0.8) return { text: 'MONSTER', color: '#38d17a' };
+  if (x >= 0.6) return { text: 'STRONG', color: '#38d17a' };
+  if (x >= 0.4) return { text: 'GOOD', color: '#a3d94a' };
+  if (x >= 0.25) return { text: 'FAIR', color: '#f0c14b' };
+  return { text: 'WEAK', color: '#ff6b6b' };
+}
+
+export function Seat({ seat, player, isMe, turn, now, style, deal, portrait, handOver, onRemoveBot, size, strength, onGift, gift }: SeatProps) {
   const myTurn = turn?.seat === seat.seat;
   const folded = !!player?.folded;
   const label = player?.lastAction && !handOver ? ACTION_LABEL[player.lastAction.kind] : undefined;
@@ -52,10 +69,10 @@ export function Seat({ seat, player, isMe, turn, now, style, deal, portrait, han
       className={`absolute flex ${isMe ? '' : 'left-1/2 -translate-x-1/2'}`}
       style={
         isMe && portrait
-          ? { left: '50%', transform: 'translateX(-50%)', bottom: 'calc(var(--u) * 8.2)', gap: 'calc(var(--u) * 0.4)' }
+          ? { left: '50%', transform: 'translateX(-50%)', bottom: `calc(var(--u) * ${size * 0.85 + 3})`, gap: 'calc(var(--u) * 0.4)' }
           : isMe
-          ? { left: 'calc(50% + var(--u) * 2.6)', bottom: 'calc(var(--u) * 3.2)', gap: 'calc(var(--u) * 0.4)' }
-          : { bottom: 'calc(var(--u) * 5.2)', gap: 'calc(var(--u) * -0.6)' }
+          ? { left: `calc(50% + var(--u) * ${size / 2 - 2.4})`, bottom: 'calc(var(--u) * 3.2)', gap: 'calc(var(--u) * 0.4)' }
+          : { bottom: `calc(var(--u) * ${size * 0.55})`, gap: 'calc(var(--u) * -0.6)' }
       }
     >
       {[0, 1].map((i) => (
@@ -71,14 +88,15 @@ export function Seat({ seat, player, isMe, turn, now, style, deal, portrait, han
   );
 
   return (
-    <div className="absolute -translate-x-1/2 -translate-y-1/2" style={style} data-seat={seat.seat}>
+    <div className="absolute" style={{ ...style, transform: `translateX(-50%) translateY(calc(-50% - var(--u) * ${isMe ? (portrait ? 2.6 : 3.4) : 0}))` }} data-seat={seat.seat}>
       <div className="relative flex flex-col items-center" style={{ width: 'calc(var(--u) * 13)' }}>
         {!isMe && cards}
+        {/* Chrome ring around the picture, gold while it's this player's turn */}
         <div
-          className={`relative rounded-full border-[calc(var(--u)*0.32)] ${myTurn ? 'border-[#ffe7a3]' : 'border-[#c9973f]'} bg-wine-900 shadow-[0_0_0_calc(var(--u)*0.12)_rgba(0,0,0,0.55),0_6px_16px_rgba(0,0,0,0.75)] ${won ? 'win-glow' : FRAMES[seat.frame ?? 'none'] ?? ''}`}
-          style={{ width: `calc(var(--u) * ${isMe ? 10.2 : 9.6})`, height: `calc(var(--u) * ${isMe ? 10.2 : 9.6})` }}
+          className={`seat-ring relative rounded-full shadow-[0_0_0_calc(var(--u)*0.14)_rgba(0,0,0,0.6),0_8px_18px_rgba(0,0,0,0.8)] ${myTurn ? 'seat-ring-turn' : ''} ${won ? 'win-glow' : FRAMES[seat.frame ?? 'none'] ?? ''}`}
+          style={{ width: `calc(var(--u) * ${size})`, height: `calc(var(--u) * ${size})`, padding: 'calc(var(--u) * 0.55)' }}
         >
-          <div className={`h-full w-full overflow-hidden rounded-full transition-opacity ${folded || seat.sittingOut ? 'opacity-40' : ''}`}>
+          <div className={`h-full w-full overflow-hidden rounded-full bg-wine-900 shadow-[inset_0_0_0_calc(var(--u)*0.12)_rgba(0,0,0,0.6)] transition-opacity ${folded || seat.sittingOut ? 'opacity-40' : ''}`}>
             <PlayerPic userId={seat.userId} name={seat.name} avatar={seat.avatar} bot={seat.bot} />
           </div>
           {seat.bot && onRemoveBot && (
@@ -93,6 +111,18 @@ export function Seat({ seat, player, isMe, turn, now, style, deal, portrait, han
               ✕
             </button>
           )}
+          {onGift && (
+            <button type="button" onClick={onGift} aria-label={`Send ${seat.name} a gift`} title="Send a gift"
+              className="absolute -left-[8%] -top-[4%] z-20 flex items-center justify-center rounded-full border border-white/80 bg-gradient-to-b from-[#3a3f5c] to-[#14162a] shadow-[0_2px_6px_rgba(0,0,0,0.6)] hover:brightness-125"
+              style={{ width: 'calc(var(--u) * 2.6)', height: 'calc(var(--u) * 2.6)', fontSize: 'calc(var(--u) * 1.45)' }}>
+              🎁
+            </button>
+          )}
+          {gift && (
+            <span key={gift} className="pop absolute -bottom-[2%] -left-[10%] z-20 rounded-full bg-black/70 p-[calc(var(--u)*0.2)] leading-none shadow" style={{ fontSize: 'calc(var(--u) * 2.2)' }} title="A gift from another player">
+              {gift === 'drink' ? '🍸' : gift === 'rose' ? '🌹' : '🪙'}
+            </span>
+          )}
           {myTurn && turn && <TimerRing turn={turn} now={now} />}
           {!seat.connected && (
             <span className="absolute -bottom-[2%] -right-[12%] z-20 rounded-full bg-black/85 px-[calc(var(--u)*0.6)] text-[calc(var(--u)*1.05)] text-gold-300" title="Disconnected">
@@ -106,16 +136,27 @@ export function Seat({ seat, player, isMe, turn, now, style, deal, portrait, han
           )}
         </div>
         <div
-          className={`relative z-10 -mt-[calc(var(--u)*1.1)] flex flex-col items-center rounded-[calc(var(--u)*0.9)] border border-[#d8ad55]/80 bg-gradient-to-b from-[#4a0d1a]/95 to-[#1c0409]/95 px-[calc(var(--u)*1.3)] py-[calc(var(--u)*0.2)] shadow-[inset_0_1px_0_rgba(255,226,160,0.25),0_3px_10px_rgba(0,0,0,0.7)] ${isMe ? 'border-[#ffe7a3]' : ''}`}
-          style={{ minWidth: 'calc(var(--u) * 9)' }}
+          className={`relative z-10 -mt-[calc(var(--u)*1.4)] flex flex-col items-center rounded-[calc(var(--u)*0.8)] border border-[#d8ad55]/70 bg-gradient-to-b from-[#1d1418]/95 to-[#070405]/95 px-[calc(var(--u)*1.3)] py-[calc(var(--u)*0.15)] shadow-[inset_0_1px_0_rgba(255,226,160,0.2),0_3px_10px_rgba(0,0,0,0.75)] ${isMe ? 'border-[#ffe7a3]' : ''}`}
+          style={{ minWidth: `calc(var(--u) * ${size * 0.95})` }}
         >
-          <span className="max-w-[calc(var(--u)*11)] truncate text-[calc(var(--u)*1.3)] leading-tight text-cream/80">
+          <span className="max-w-[calc(var(--u)*12)] truncate text-[calc(var(--u)*1.35)] font-medium leading-tight text-cream/90">
             {seat.bot ? seat.name.replace(/ \(bot\)$/, '') : seat.name}
             {seat.bot && <span className="ml-[calc(var(--u)*0.4)] rounded bg-gold-500/25 px-[calc(var(--u)*0.4)] text-[calc(var(--u)*1)] font-semibold text-gold-300">BOT</span>}
           </span>
           <span className="font-display text-[calc(var(--u)*1.9)] leading-tight text-white">
             {player?.allIn && !handOver ? 'ALL-IN' : chips(player ? player.stack : seat.stack)}
           </span>
+          {isMe && strength != null && player && !folded && !handOver && (() => {
+            const l = strengthLabel(strength);
+            return (
+              <div className="absolute right-[calc(100%+var(--u)*0.6)] top-1/2 z-10 -translate-y-1/2 overflow-hidden rounded-full border border-[#d8ad55]/60 bg-[#06170f]/90 shadow-[0_2px_8px_rgba(0,0,0,0.6)]" style={{ width: 'calc(var(--u) * 14)', height: 'calc(var(--u) * 3)' }} title={`About ${Math.round(strength * 100)}% to win`}>
+                <div className="absolute inset-y-0 left-0 transition-all duration-500" style={{ width: `${Math.max(6, strength * 100)}%`, background: `linear-gradient(180deg, ${l.color}, ${l.color}99)` }} />
+                <span className="absolute inset-0 flex flex-col items-center justify-center font-display leading-[1] tracking-[0.1em] text-white [text-shadow:0_1px_2px_#000]">
+                  <span className="text-[calc(var(--u)*1)] opacity-85">HAND STRENGTH</span><b className="text-[calc(var(--u)*1.55)] font-normal">{l.text}</b>
+                </span>
+              </div>
+            );
+          })()}
         </div>
         {(seat.sittingOut || seat.leaving) && (
           <span className="mt-[calc(var(--u)*0.3)] rounded bg-black/70 px-[calc(var(--u)*0.6)] text-[calc(var(--u)*1.1)] text-cream/80">

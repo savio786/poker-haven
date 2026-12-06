@@ -8,7 +8,73 @@ import { FELTS, useCosmetics } from '../lib/me';
 import { EmptySeat, Seat } from './Seat';
 import { Coin } from '../lib/home';
 import { play } from '../lib/sound';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { winChance } from '../lib/coach';
+import type { FxEvent } from '../state/table';
+
+export type GiftKind = 'drink' | 'rose' | 'chips';
+export const GIFT_MENU: { kind: GiftKind; icon: string; label: string; cost: number }[] = [
+  { kind: 'drink', icon: '🍸', label: 'Drink', cost: 50 },
+  { kind: 'rose', icon: '🌹', label: 'Rose', cost: 100 },
+  { kind: 'chips', icon: '🪙', label: '500 coins', cost: 500 },
+];
+const giftIcon = (g?: string) => GIFT_MENU.find((x) => x.kind === g)?.icon ?? '🎁';
+
+/** A small pop-up menu of coin amounts (tips) or gifts. */
+function Picker({ x, y, title, items, onPick, onClose }: {
+  x: number; y: number; title: string; items: { key: string; icon: string; label: string; cost: number }[]; onPick: (key: string) => void; onClose: () => void;
+}) {
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [onClose]);
+  return (
+    <>
+      <div className="fixed inset-0 z-[55]" onClick={onClose} />
+      <div className="pop absolute z-[56] -translate-x-1/2 rounded-2xl border-2 border-[#e8c46f] bg-gradient-to-b from-[#3a0a16] to-[#14040a] p-2 shadow-[0_10px_30px_rgba(0,0,0,0.8)]" style={{ left: x, top: y }} role="dialog" aria-label={title}>
+        <div className="px-2 pb-1 text-center font-display text-[15px] tracking-widest text-gold-300">{title}</div>
+        <div className="flex gap-1.5">
+          {items.map((it) => (
+            <button key={it.key} type="button" onClick={() => { onPick(it.key); onClose(); }}
+              className="flex w-[74px] flex-col items-center rounded-xl border border-white/15 bg-black/40 px-1 py-1.5 text-cream hover:border-gold-300 hover:bg-[#5a1424]">
+              <span className="text-2xl leading-none">{it.icon}</span>
+              <span className="mt-0.5 text-[11px] leading-tight">{it.label}</span>
+              <span className="flex items-center gap-0.5 font-display text-[14px] text-gold-300"><Coin size={12} />{it.cost}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** Something flying across the table: a coin to the dealer or a gift to a player. */
+function Flyer({ from, to, icon, delay = 0 }: { from: { x: number; y: number }; to: { x: number; y: number }; icon: React.ReactNode; delay?: number }) {
+  return (
+    <span className="gift-fly pointer-events-none absolute z-40" aria-hidden
+      style={{ left: from.x, top: from.y, ['--dx' as string]: `${to.x - from.x}px`, ['--dy' as string]: `${to.y - from.y}px`, animationDelay: `${delay}ms` }}>
+      {icon}
+    </span>
+  );
+}
+
+/** Your chance of winning the current hand, for the hand strength bar (worked out in the browser). */
+function useMyStrength(state: TableState): number | null {
+  const { hand, mySeat } = state;
+  const me = mySeat !== null ? hand?.players[mySeat] : undefined;
+  const cards = me?.cards && me.cards.length === 2 ? (me.cards as Card[]) : null;
+  const live = !!hand && !!me && !me.folded && !hand.result && !!cards;
+  const opponents = hand ? Object.values(hand.players).filter((p) => p.seat !== mySeat && !p.folded).length : 0;
+  const key = `${cards?.join('')}|${hand?.board.join('')}|${opponents}`;
+  const [x, setX] = useState<number | null>(null);
+  useEffect(() => {
+    if (!live) { setX(null); return; }
+    const t = setTimeout(() => setX(winChance(cards!, hand!.board, opponents)), 40);
+    return () => clearTimeout(t);
+  }, [live, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return x;
+}
 
 /** When a hand ends, a shower of coins flies from the pot to each winner's seat. */
 function WinCoins({ from, to, amount, width, height, delay, u }: {
@@ -61,6 +127,8 @@ export function TableStage({
   now,
   onSit,
   onRemoveBot,
+  onTip,
+  onGift,
 }: {
   state: TableState;
   layout: Layout;
@@ -68,15 +136,37 @@ export function TableStage({
   now: number;
   onSit: (seat: number) => void;
   onRemoveBot?: (seat: number) => void;
+  onTip?: (amount: number) => void;
+  onGift?: (toId: string, gift: GiftKind) => void;
 }) {
   const { table, hand, seats, mySeat, turn } = state;
   const felt = FELTS[useCosmetics().felt] ?? FELTS.vegas;
+  const strength = useMyStrength(state);
+  const [picker, setPicker] = useState<null | { kind: 'tip' } | { kind: 'gift'; toId: string; name: string; x: number; y: number }>(null);
   if (!table) return null;
   const n = table.maxSeats;
   const anchor = mySeat ?? 1;
   const height = width / L.aspect;
   const handOver = !!hand?.result;
   const dealerX = dealerPoint(n);
+  // Fewer seats, bigger pictures.
+  const seatSize = L.portrait ? (n <= 6 ? 10.8 : 9.4) : n <= 6 ? 12.4 : n <= 8 ? 11.2 : 10.6;
+  const u = width / L.unitsWide;
+  const dealerW = L.portrait ? 17 : 18.5;
+  const inBay = dealerX === 50; // she stands in a cut-out in the rail at top centre
+  const px = (p: { x: number; y: number }) => ({ x: (p.x / 100) * width, y: (p.y / 100) * height });
+  const seatOfUser = (id: string) => Object.values(seats).find((x) => x.userId === id)?.seat;
+  const userPx = (id: string) => {
+    const sn = seatOfUser(id);
+    return sn !== undefined ? px(seatPoint(L, sn, anchor, n)) : { x: width / 2, y: height * 0.98 };
+  };
+  // the dealer's chest, where tips land and her thank-you appears
+  const dealerPx = { x: (dealerX / 100) * width, y: (L.felt.top / 100) * height - u * dealerW * 0.42 };
+  const tNow = Date.now();
+  const recentFx = state.fx.filter((e) => tNow - e.at < 4_500);
+  const lastTip = [...state.fx].reverse().find((e) => e.kind === 'tip' && tNow - e.at < 4_000);
+  const giftOn = (userId: string) => [...state.fx].reverse().find((e) => e.kind === 'gift' && e.toId === userId && tNow - e.at < 90_000)?.gift;
+  const canTreat = !!state.me && !table.closed;
 
   // Deal order: one card at a time clockwise from the left of the button.
   const dealOrder = hand
@@ -106,8 +196,8 @@ export function TableStage({
 
   return (
     <div className="stage relative select-none" style={{ width, height, ['--u' as string]: `${width / L.unitsWide}px` }}>
-      {/* Dealer, standing behind the rail with her hands resting on it */}
-      <img
+      {/* Heads-up: the dealer stands behind the rail, off to the side */}
+      {!inBay && <img
         src="/dealer.webp"
         alt="Dealer"
         draggable={false}
@@ -117,7 +207,7 @@ export function TableStage({
           bottom: `${100 - (L.felt.top - 3.4 * L.aspect + 1.5)}%`,
           width: `calc(var(--u) * ${L.portrait ? 20 : 18.5})`,
         }}
-      />
+      />}
 
       {/* The table: a long rounded rectangle in the Luxury Vegas style:
           polished brass edge, padded cognac leather rail with stitching and gold studs, burgundy felt. */}
@@ -177,6 +267,44 @@ export function TableStage({
               <div className="absolute inset-[5.5%] rounded-full border-[calc(var(--u)*0.14)] border-[#e8c46f]/35" />
               <div className="absolute inset-[6.4%] rounded-full border-[calc(var(--u)*0.06)] border-[#e8c46f]/20" />
             </div>
+          </>
+        );
+      })()}
+      {inBay && (() => {
+        // The dealer's bay: the rail curves in around her, and her chip tray sits in it.
+        const T = L.portrait ? 5.4 : 3.6;
+        const band = (width * T) / 100;
+        const railTop = ((L.felt.top - (T + 0.6) * L.aspect) / 100) * height;
+        const feltTop = (L.felt.top / 100) * height;
+        const bayW = dealerW * u * 0.96;
+        const bayBottom = feltTop + u * (L.portrait ? 3.4 : 2.8);
+        const rim = band + u * 0.6;
+        const pod = (side: -1 | 1) => (
+          <div key={side} className="absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-[calc(var(--u)*0.35)] rounded-full border border-[#fff1b8]/70 shadow-[0_2px_6px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.5)]"
+            style={{ left: width / 2 + side * (bayW / 2 + rim + u * 3.2), top: railTop + rim * 0.5, width: u * 4.4, height: u * 1.7, background: 'linear-gradient(180deg, #fbe3a0, #b98a37 55%, #7c5417)' }}>
+            {[0, 1, 2].map((k) => <i key={k} className="block rounded-full bg-[#3a2208]" style={{ width: u * 0.45, height: u * 0.45 }} />)}
+          </div>
+        );
+        return (
+          <>
+            <div className="pointer-events-none absolute overflow-hidden" style={{ left: width / 2 - bayW / 2 - rim - 2, width: bayW + rim * 2 + 4, top: railTop, height: bayBottom - railTop + rim + 2 }} aria-hidden>
+              {/* brass edge, then leather, then brass bezel, then the dark bay */}
+              <div className="absolute" style={{ left: 2, right: 2, top: -rim * 2, bottom: 2, borderRadius: `0 0 ${bayW * 0.3 + rim}px ${bayW * 0.3 + rim}px`, background: 'linear-gradient(180deg, #fbe6a8 0%, #c9973f 30%, #8a5d1c 55%, #e6bf68 78%, #6b4512 100%)' }} />
+              <div className="absolute overflow-hidden" style={{ left: 2 + u * 0.6, right: 2 + u * 0.6, top: -rim * 2, bottom: 2 + u * 0.6, borderRadius: `0 0 ${bayW * 0.3 + band}px ${bayW * 0.3 + band}px`, background: 'radial-gradient(120% 140% at 50% 0%, #d49a62 0%, #b0703b 28%, #8c5226 55%, #63361a 82%, #4a2611 100%)' }}>
+                <div className="tex-leather absolute inset-0" />
+              </div>
+              <div className="absolute" style={{ left: 2 + rim - u * 0.6, right: 2 + rim - u * 0.6, top: -rim * 2, bottom: 2 + rim - u * 0.6, borderRadius: `0 0 ${bayW * 0.3 + u * 0.6}px ${bayW * 0.3 + u * 0.6}px`, background: 'linear-gradient(180deg, #fbe3a0, #b98a37 50%, #7c5417)' }} />
+              <div className="absolute" style={{ left: 2 + rim, right: 2 + rim, top: -rim * 2, bottom: 2 + rim, borderRadius: `0 0 ${bayW * 0.3}px ${bayW * 0.3}px`, background: 'radial-gradient(90% 120% at 50% 0%, #3a0a16 0%, #1d0409 70%)', boxShadow: `inset 0 ${-u * 0.6}px ${u * 1.4}px rgba(0,0,0,0.7)` }} />
+            </div>
+            {!L.portrait && pod(-1)}
+            {!L.portrait && pod(1)}
+            <img
+              src="/dealer.webp"
+              alt="Dealer"
+              draggable={false}
+              className="pointer-events-none absolute -translate-x-1/2 drop-shadow-[0_10px_18px_rgba(0,0,0,0.6)]"
+              style={{ left: '50%', top: bayBottom - u * 0.4 - dealerW * u * (548 / 580), width: dealerW * u }}
+            />
           </>
         );
       })()}
@@ -273,6 +401,28 @@ export function TableStage({
         ));
       })()}
 
+      {/* Tip the dealer */}
+      {onTip && canTreat && (
+        <button type="button" onClick={() => setPicker({ kind: 'tip' })} aria-label="Tip the dealer"
+          className="tip-heart absolute z-20 -translate-x-1/2 -translate-y-1/2 font-display leading-none text-white"
+          style={{ left: dealerPx.x - u * dealerW * 0.5, top: dealerPx.y - u * dealerW * 0.12, width: u * (L.portrait ? 6.4 : 5.2), height: u * (L.portrait ? 5.6 : 4.6), fontSize: u * (L.portrait ? 1.6 : 1.35) }}>
+          <span className="absolute inset-x-0 top-[30%] text-center">TIP</span>
+        </button>
+      )}
+      {lastTip && (
+        <div key={lastTip.id} className="pop absolute z-30 -translate-x-1/2 whitespace-nowrap rounded-2xl border-2 border-[#f4c6d6] bg-white px-[calc(var(--u)*1.2)] py-[calc(var(--u)*0.4)] font-display text-[calc(var(--u)*1.6)] tracking-wide text-[#7a1430] shadow-[0_6px_16px_rgba(0,0,0,0.6)]"
+          style={{ left: dealerPx.x + u * dealerW * 0.42, top: dealerPx.y - u * dealerW * 0.5 }}>
+          Thank you, {lastTip.from}! ❤
+        </div>
+      )}
+      {recentFx.map((e) =>
+        e.kind === 'tip' ? (
+          [0, 1, 2].map((k) => <Flyer key={`${e.id}-${k}`} from={userPx(e.fromId)} to={dealerPx} delay={k * 120} icon={<Coin size={Math.max(18, u * 2.4)} />} />)
+        ) : e.toId ? (
+          <Flyer key={e.id} from={userPx(e.fromId)} to={userPx(e.toId)} icon={<span style={{ fontSize: Math.max(22, u * 3.2) }}>{giftIcon(e.gift)}</span>} />
+        ) : null,
+      )}
+
       {/* Seats */}
       {Array.from({ length: n }, (_, i) => i + 1).map((seatNo) => {
         const pt = seatPoint(L, seatNo, anchor, n);
@@ -294,11 +444,23 @@ export function TableStage({
             style={style}
             portrait={L.portrait}
             handOver={handOver}
+            size={seatNo === mySeat ? seatSize + 0.8 : seatSize}
+            gift={giftOn(s.userId)}
+            onGift={onGift && canTreat && s.userId !== state.me?.userId ? () => { const p = px(seatPoint(L, seatNo, anchor, n)); setPicker({ kind: 'gift', toId: s.userId, name: s.name.replace(/ \(bot\)$/, ''), x: p.x, y: p.y }); } : undefined}
+            strength={seatNo === mySeat ? strength : null}
             onRemoveBot={s.bot && mySeat !== null && onRemoveBot ? () => onRemoveBot(seatNo) : undefined}
             deal={{ animate: animateDeal, dx, dy, delays: [order * 90, (order + dealOrder.length) * 90] }}
           />
         );
       })}
+      {picker?.kind === 'tip' && onTip && (
+        <Picker x={dealerPx.x} y={dealerPx.y} title="TIP THE DEALER" onClose={() => setPicker(null)} onPick={(k) => onTip(Number(k))}
+          items={[10, 50, 100].map((a) => ({ key: String(a), icon: a === 100 ? '💐' : a === 50 ? '💝' : '🪙', label: a === 100 ? 'Big tip' : a === 50 ? 'Nice tip' : 'Tip', cost: a }))} />
+      )}
+      {picker?.kind === 'gift' && onGift && (
+        <Picker x={Math.min(Math.max(picker.x, 130), width - 130)} y={Math.min(picker.y, height - 150)} title={`GIFT FOR ${picker.name.toUpperCase()}`} onClose={() => setPicker(null)}
+          onPick={(k) => onGift(picker.toId, k as GiftKind)} items={GIFT_MENU.map((g) => ({ key: g.kind, icon: g.icon, label: g.label, cost: g.cost }))} />
+      )}
     </div>
   );
 }

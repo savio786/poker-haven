@@ -136,6 +136,25 @@ export class TableDO extends DurableObject<Env> {
     return r.count <= RATE_LIMIT_PER_SEC;
   }
 
+  /* ---------- tips and gifts (the Worker has already taken the coins) ---------- */
+
+  /** Is this person at the table (watching or seated), and is the other one seated here? */
+  async presence(userId: string, otherId?: string): Promise<{ here: boolean; otherSeated: boolean; otherBot: boolean; name: string | null }> {
+    const room = await this.load();
+    const here = this.ctx.getWebSockets(userId).some((w) => w.readyState === WebSocket.OPEN);
+    const other = otherId ? Object.values(room.state.seats).find((x) => x.userId === otherId) : undefined;
+    const me = Object.values(room.state.seats).find((x) => x.userId === userId);
+    return { here, otherSeated: !!other, otherBot: !!other?.bot, name: me?.name ?? null };
+  }
+
+  /** Show a tip or gift to everyone at the table. Not part of the hand log. */
+  async fx(event: { kind: 'tip' | 'gift'; fromId: string; from: string; toId?: string; gift?: string; amount?: number }): Promise<void> {
+    const msg = JSON.stringify({ t: 'fx', id: crypto.randomUUID(), at: Date.now(), ...event });
+    for (const ws of this.ctx.getWebSockets()) {
+      try { ws.send(msg); } catch { /* closing */ }
+    }
+  }
+
   /* ---------- tournament director RPC ---------- */
 
   /** Player-made tables: the Worker sends the settings before the first socket connects. Idempotent. */
