@@ -5,6 +5,38 @@ import { PlayerPic } from '../lib/home';
 import { PlayingCard } from './PlayingCard';
 import { FRAMES } from '../lib/me';
 
+export /** The trophy with wings over a winner's seat, with what they won. */
+function WinnerBadge({ amount, style }: { amount: number; style: CSSProperties }) {
+  return (
+    <div className="winner-badge pointer-events-none absolute z-30" style={style} aria-label={`Winner: ${chips(amount)}`}>
+      <svg viewBox="0 0 200 184" className="h-full w-full overflow-visible" aria-hidden>
+        <defs>
+          <linearGradient id="wb-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff6c2" /><stop offset=".45" stopColor="#ffc83d" /><stop offset="1" stopColor="#b86a00" /></linearGradient>
+          <radialGradient id="wb-disc" cx=".5" cy=".4" r=".6"><stop offset="0" stopColor="#3a3a46" /><stop offset="1" stopColor="#0d0d14" /></radialGradient>
+        </defs>
+        <circle cx="100" cy="78" r="66" fill="url(#wb-disc)" stroke="url(#wb-gold)" strokeWidth="7" />
+        {/* wings */}
+        {[-1, 1].map((d) => (
+          <g key={d} transform={`translate(100 88) scale(${d} 1)`} fill="url(#wb-gold)" stroke="#7a4300" strokeWidth="2">
+            <path d="M34 -6 C60 -30 88 -30 98 -22 C80 -18 70 -12 62 -4 C78 -8 90 -4 94 2 C76 2 66 6 58 12 C70 12 80 16 82 22 C62 20 48 22 38 26 Z" />
+          </g>
+        ))}
+        {/* trophy */}
+        <g fill="url(#wb-gold)" stroke="#7a4300" strokeWidth="2.5">
+          <path d="M72 30 H128 V58 C128 76 116 88 100 88 C84 88 72 76 72 58 Z" />
+          <path d="M72 38 H58 C58 56 66 64 76 66" fill="none" strokeWidth="6" stroke="url(#wb-gold)" />
+          <path d="M128 38 H142 C142 56 134 64 124 66" fill="none" strokeWidth="6" stroke="url(#wb-gold)" />
+          <rect x="94" y="88" width="12" height="14" />
+          <rect x="80" y="102" width="40" height="10" rx="3" />
+        </g>
+        <text x="100" y="66" textAnchor="middle" fontFamily="Bebas Neue, Impact, sans-serif" fontSize="30" fill="#fff" stroke="#000" strokeWidth="4" paintOrder="stroke">{chips(amount)}</text>
+        <text x="100" y="158" textAnchor="middle" fontFamily="Bebas Neue, Impact, sans-serif" fontSize="52" letterSpacing="2" fill="url(#wb-gold)" stroke="#3a1d00" strokeWidth="6" paintOrder="stroke">WINNER</text>
+      </svg>
+    </div>
+  );
+}
+
+
 const ACTION_LABEL: Record<string, string> = {
   fold: 'Fold', timeout_fold: 'Fold', check: 'Check', timeout_check: 'Check', call: 'Call',
   bet: 'Bet', raise: 'Raise', all_in: 'All-in', post_sb: 'SB', post_bb: 'BB', post_ante: 'Ante', post_bomb: 'Bomb',
@@ -45,6 +77,8 @@ export interface SeatProps {
   onGift?: () => void;
   /** The gift this player was sent most recently (shown for a while). */
   gift?: string;
+  /** What this player won in the hand that just ended. */
+  winAmount?: number;
 }
 
 /** Plain-words label and colour for a win chance. */
@@ -56,7 +90,7 @@ export function strengthLabel(x: number): { text: string; color: string } {
   return { text: 'WEAK', color: '#ff6b6b' };
 }
 
-export function Seat({ seat, player, isMe, turn, now, style, deal, portrait, handOver, onRemoveBot, size, strength, onGift, gift }: SeatProps) {
+export function Seat({ seat, player, isMe, turn, now, style, deal, portrait, handOver, onRemoveBot, size, strength, onGift, gift, winAmount }: SeatProps) {
   const myTurn = turn?.seat === seat.seat;
   const folded = !!player?.folded;
   const label = player?.lastAction && !handOver ? ACTION_LABEL[player.lastAction.kind] : undefined;
@@ -81,7 +115,7 @@ export function Seat({ seat, player, isMe, turn, now, style, deal, portrait, han
           className={deal.animate ? 'deal-in' : ''}
           style={{ ['--dx' as string]: `${deal.dx}px`, ['--dy' as string]: `${deal.dy}px`, animationDelay: `${deal.delays[i]}ms`, transform: !isMe && !showFaces ? `rotate(${i ? 8 : -8}deg)` : undefined }}
         >
-          <PlayingCard card={player.cards?.[i] ?? null} w={cardW} highlight={!!won && !!player.cards?.[i] && !!player.best5?.includes(player.cards[i]!)} />
+          <PlayingCard card={player.cards?.[i] ?? null} w={cardW} highlight={!!won && !!player.cards?.[i] && !!player.best5?.includes(player.cards[i]!)} dim={handOver && !!player.cards?.[i] && !(won && player.best5?.includes(player.cards[i]!))} />
         </div>
       ))}
     </div>
@@ -124,6 +158,17 @@ export function Seat({ seat, player, isMe, turn, now, style, deal, portrait, han
             </span>
           )}
           {myTurn && turn && <TimerRing turn={turn} now={now} />}
+          {!!winAmount && (
+            <WinnerBadge
+              key={`wb-${winAmount}`}
+              amount={winAmount}
+              style={isMe && portrait
+                ? { left: '100%', top: '50%', width: `calc(var(--u) * ${size * 1.15})`, height: `calc(var(--u) * ${size * 1.06})`, translate: `calc(var(--u) * 0.6) -50%` }
+                : isMe
+                ? { right: '100%', top: '50%', width: `calc(var(--u) * ${size * 1.05})`, height: `calc(var(--u) * ${size * 0.97})`, translate: `calc(var(--u) * -0.6) -50%` }
+                : { left: '50%', top: '50%', width: `calc(var(--u) * ${size * 1.12})`, height: `calc(var(--u) * ${size * 1.03})`, translate: '-50% -50%' }}
+            />
+          )}
           {!seat.connected && (
             <span className="absolute -bottom-[2%] -right-[12%] z-20 rounded-full bg-black/85 px-[calc(var(--u)*0.6)] text-[calc(var(--u)*1.05)] text-gold-300" title="Disconnected">
               offline
@@ -158,6 +203,11 @@ export function Seat({ seat, player, isMe, turn, now, style, deal, portrait, han
             );
           })()}
         </div>
+        {player?.allIn && !folded && (
+          <span key={`ai-${player.stack}`} className="allin-ribbon pop relative z-20 -mt-[calc(var(--u)*0.5)] whitespace-nowrap font-display italic leading-none" style={{ fontSize: 'calc(var(--u) * 2)' }}>
+            ALL IN
+          </span>
+        )}
         {(seat.sittingOut || seat.leaving) && (
           <span className="mt-[calc(var(--u)*0.3)] rounded bg-black/70 px-[calc(var(--u)*0.6)] text-[calc(var(--u)*1.1)] text-cream/80">
             {seat.leaving ? 'Leaving' : 'Sitting out'}

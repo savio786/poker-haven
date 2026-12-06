@@ -50,7 +50,7 @@ export function PlayingCard({
   const colour = suit.red ? 'text-[#c8102e]' : 'text-[#16161d]';
   return (
     <div
-      className={`relative shrink-0 select-none bg-gradient-to-b from-white to-[#f1ece2] shadow-[0_2px_6px_rgba(0,0,0,0.6)] ${colour} ${dim ? 'opacity-45 grayscale-[40%]' : ''} ${highlight ? 'ring-[calc(var(--u)*0.3)] ring-gold-300' : ''} ${className}`}
+      className={`relative shrink-0 select-none bg-gradient-to-b from-white to-[#f1ece2] shadow-[0_2px_6px_rgba(0,0,0,0.6)] ${colour} ${dim ? 'brightness-[.55] saturate-[.4]' : ''} ${highlight ? 'ring-[calc(var(--u)*0.3)] ring-gold-300 shadow-[0_0_calc(var(--u)*1.4)_rgba(255,214,90,0.85)]' : ''} ${className}`}
       style={size}
       aria-label={`${RANK_NAME[card[0]!] ?? rank} of ${suit.name}`}
     >

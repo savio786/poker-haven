@@ -12,6 +12,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { winChance } from '../lib/coach';
 import type { FxEvent } from '../state/table';
 
+const titleCase = (t: string) => t.replace(/\b\w/g, (c) => c.toUpperCase());
+
 export type GiftKind = 'drink' | 'rose' | 'chips';
 export const GIFT_MENU: { kind: GiftKind; icon: string; label: string; cost: number }[] = [
   { kind: 'drink', icon: '🍸', label: 'Drink', cost: 50 },
@@ -180,6 +182,11 @@ export function TableStage({
 
   const pot = hand ? hand.potTotal - Object.values(hand.players).reduce((t, p) => t + p.committed, 0) : 0;
   const winners = hand?.result?.pots.flatMap((p) => p.winners.map((w) => ({ ...w, handName: p.handName }))) ?? [];
+  // A showdown: the winning hand's name goes up in lights and the cards that didn't play go grey.
+  const showdown = handOver && winners.some((w) => w.handName);
+  const bigHand = showdown ? titleCase(winners.find((w) => w.handName)!.handName!) : null;
+  const winTotals = new Map<number, number>();
+  for (const w of winners) winTotals.set(w.seat, (winTotals.get(w.seat) ?? 0) + w.amount);
 
   let message = '';
   const liveHand = hand && !hand.result;
@@ -188,7 +195,7 @@ export function TableStage({
     message = table.holdReason === 'break' ? 'Break: play resumes soon' : table.holdReason === 'tournament over' ? 'Tournament over' : 'Waiting for the tournament to start';
   } else if (hand?.result && winners[0]) {
     const w = winners[0];
-    message = `${seats[w.seat]?.name ?? `Seat ${w.seat}`} wins ${chips(w.amount)}${w.handName ? ` with ${w.handName}` : ''}`;
+    message = `${seats[w.seat]?.name ?? `Seat ${w.seat}`} wins ${chips(w.amount)}${w.handName ? '' : ': everyone else folded'}`;
   } else if (hand?.bombPot) message = 'Bomb pot!';
   else if (table.handsUntilBomb !== null && table.handsUntilBomb !== undefined) {
     message = table.handsUntilBomb === 0 ? 'Bomb pot next hand' : `${table.handsUntilBomb} hands until bomb pot`;
@@ -297,7 +304,14 @@ export function TableStage({
               <div className="absolute" style={{ left: 2 + rim, right: 2 + rim, top: -rim * 2, bottom: 2 + rim, borderRadius: `0 0 ${bayW * 0.3}px ${bayW * 0.3}px`, background: 'radial-gradient(90% 120% at 50% 0%, #3a0a16 0%, #1d0409 70%)', boxShadow: `inset 0 ${-u * 0.6}px ${u * 1.4}px rgba(0,0,0,0.7)` }} />
             </div>
             {!L.portrait && pod(-1)}
-            {!L.portrait && pod(1)}
+            {!L.portrait && !(onTip && canTreat) && pod(1)}
+            {onTip && canTreat && (
+              <button type="button" onClick={() => setPicker({ kind: 'tip' })} aria-label="Tip the dealer" title="Tip the dealer"
+                className="tip-pill absolute z-20 -translate-x-1/2 -translate-y-1/2 font-display leading-none"
+                style={{ left: width / 2 + (bayW / 2 + rim + u * (L.portrait ? 2.6 : 3.2)), top: railTop + rim * 0.5, width: u * (L.portrait ? 6.6 : 5.4), height: u * (L.portrait ? 3 : 2.4), fontSize: u * (L.portrait ? 1.7 : 1.45) }}>
+                TIP
+              </button>
+            )}
             <img
               src="/dealer.webp"
               alt="Dealer"
@@ -319,7 +333,7 @@ export function TableStage({
         <div
           key={message}
           className={`fade-up absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full px-[calc(var(--u)*1.6)] py-[calc(var(--u)*0.3)] text-center font-display text-[calc(var(--u)*2)] ${hand?.result ? 'bg-black/55 text-gold-300' : 'text-cream/80 [text-shadow:0_2px_4px_rgba(0,0,0,0.6)]'}`}
-          style={{ left: `${L.message.x}%`, top: `${L.message.y}%` }}
+          style={{ left: `${L.message.x}%`, top: bigHand ? `calc(${L.board.y}% - var(--u) * ${L.portrait ? 7.6 : 6.6})` : `${L.message.y}%` }}
         >
           {message}
         </div>
@@ -344,13 +358,19 @@ export function TableStage({
           const usedByWinner = handOver && c && winners.some((w) => hand?.players[w.seat]?.best5?.includes(c));
           return c ? (
             <div key={`${hand!.handId}-${c}`} className="flip-in" style={{ animationDelay: `${(i < 3 ? i : 0) * 110}ms` }}>
-              <PlayingCard card={c} w={L.portrait ? 7.4 : 6.2} highlight={!!usedByWinner} />
+              <PlayingCard card={c} w={L.portrait ? 7.4 : 6.2} highlight={!!usedByWinner} dim={showdown && !usedByWinner} />
             </div>
           ) : (
             <div key={i} className="rounded-[calc(var(--u)*0.55)] border border-white/10 bg-black/15" style={{ width: `calc(var(--u) * ${L.portrait ? 7.4 : 6.2})`, height: `calc(var(--u) * ${(L.portrait ? 7.4 : 6.2) * 1.4})` }} />
           );
         })}
       </div>
+
+      {bigHand && (
+        <div key={`big-${hand?.handId}`} className="hand-banner pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap" style={{ left: `${L.board.x}%`, top: `calc(${L.board.y}% + var(--u) * ${L.portrait ? 6.4 : 5.6})`, fontSize: `calc(var(--u) * ${L.portrait ? 4.2 : 3.8})` }}>
+          <span className="gold-text italic">{bigHand}</span>
+        </div>
+      )}
 
       {/* Bets in front of each seat */}
       {hand &&
@@ -401,12 +421,11 @@ export function TableStage({
         ));
       })()}
 
-      {/* Tip the dealer */}
-      {onTip && canTreat && (
-        <button type="button" onClick={() => setPicker({ kind: 'tip' })} aria-label="Tip the dealer"
-          className="tip-heart absolute z-20 -translate-x-1/2 -translate-y-1/2 font-display leading-none text-white"
-          style={{ left: dealerPx.x - u * dealerW * 0.5, top: dealerPx.y - u * dealerW * 0.12, width: u * (L.portrait ? 6.4 : 5.2), height: u * (L.portrait ? 5.6 : 4.6), fontSize: u * (L.portrait ? 1.6 : 1.35) }}>
-          <span className="absolute inset-x-0 top-[30%] text-center">TIP</span>
+      {/* Heads-up: the tip button sits beside the dealer */}
+      {onTip && canTreat && !inBay && (
+        <button type="button" onClick={() => setPicker({ kind: 'tip' })} aria-label="Tip the dealer" className="tip-pill absolute z-20 -translate-x-1/2 -translate-y-1/2 font-display leading-none"
+          style={{ left: dealerPx.x + u * dealerW * 0.62, top: (L.felt.top / 100) * height, width: u * 5.4, height: u * 2.4, fontSize: u * 1.45 }}>
+          TIP
         </button>
       )}
       {lastTip && (
@@ -446,6 +465,7 @@ export function TableStage({
             handOver={handOver}
             size={seatNo === mySeat ? seatSize + 0.8 : seatSize}
             gift={giftOn(s.userId)}
+            winAmount={handOver ? winTotals.get(seatNo) : undefined}
             onGift={onGift && canTreat && s.userId !== state.me?.userId ? () => { const p = px(seatPoint(L, seatNo, anchor, n)); setPicker({ kind: 'gift', toId: s.userId, name: s.name.replace(/ \(bot\)$/, ''), x: p.x, y: p.y }); } : undefined}
             strength={seatNo === mySeat ? strength : null}
             onRemoveBot={s.bot && mySeat !== null && onRemoveBot ? () => onRemoveBot(seatNo) : undefined}

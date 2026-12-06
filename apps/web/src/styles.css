@@ -156,3 +156,16 @@ input[type='range'].bet-slider::-moz-range-thumb { width: 22px; height: 22px; bo
 .tip-heart:hover { filter: brightness(1.15) drop-shadow(0 0 12px rgba(255,80,180,.9)); }
 @keyframes tipBeat { 0%, 70%, 100% { scale: 1; } 78% { scale: 1.12; } 86% { scale: .98; } 92% { scale: 1.06; } }
 @media (prefers-reduced-motion: reduce) { .tip-heart { animation: none; } .gift-fly { animation-duration: .01s; } }
+
+/* Showdown: the winning hand's name in big gold letters across the board */
+.hand-banner { padding: .05em .9em .12em; background: linear-gradient(90deg, transparent, rgba(10,4,6,.78) 18%, rgba(10,4,6,.78) 82%, transparent); animation: bannerIn .45s cubic-bezier(.2,1.4,.4,1) both; letter-spacing: .02em; filter: drop-shadow(0 3px 0 #5a2c00) drop-shadow(0 6px 10px rgba(0,0,0,.6)); }
+@keyframes bannerIn { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.winner-badge { animation: winnerIn .6s cubic-bezier(.2,1.5,.4,1) both, winnerGlow 1.8s ease-in-out .6s infinite; filter: drop-shadow(0 0 12px rgba(255,200,61,.7)) drop-shadow(0 6px 10px rgba(0,0,0,.7)); }
+@keyframes winnerIn { from { transform: scale(.2) rotate(-12deg); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes winnerGlow { 50% { filter: drop-shadow(0 0 22px rgba(255,214,90,1)) drop-shadow(0 6px 10px rgba(0,0,0,.7)); } }
+.allin-ribbon { padding: .12em .7em .08em; color: #ffe066; text-shadow: 0 2px 0 #7a1400, 0 0 6px rgba(0,0,0,.6); letter-spacing: .04em;
+  background: linear-gradient(180deg, #e0302a, #8a0c10); border: 2px solid #ffcf4d; border-radius: 4px; clip-path: polygon(6% 0, 94% 0, 100% 50%, 94% 100%, 6% 100%, 0 50%); box-shadow: 0 3px 8px rgba(0,0,0,.6); }
+.tip-pill { display: grid; place-items: center; color: #3a2208; letter-spacing: .08em; border-radius: 999px; border: 1.5px solid #fff1b8;
+  background: linear-gradient(180deg, #fff3c4 0%, #f0c457 40%, #b88326 75%, #e6c06a 100%); box-shadow: 0 3px 6px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.8); text-shadow: 0 1px 0 rgba(255,255,255,.5); animation: tipBeat 3s ease-in-out infinite; }
+.tip-pill:hover { filter: brightness(1.12); }
+@media (prefers-reduced-motion: reduce) { .hand-banner, .winner-badge, .tip-pill { animation: none; } }
