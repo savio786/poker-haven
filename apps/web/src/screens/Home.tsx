@@ -21,7 +21,7 @@ function useNow(offset: number) {
 }
 
 const PROMOS = [
-  { img: '/ui/trophy.webp', title: 'WEEKLY', sub: 'Tournament every Saturday, 8 PM Eastern', href: '#/tournaments' },
+  { img: '/ui/trophy.webp', title: 'WEEKLY', sub: 'Free tournament every Saturday, 8 PM ET', href: '#/tournaments' },
   { img: '/ui/lobby/coins.webp', title: 'FREE', sub: 'Spin the mega wheel every 4 hours', modal: 'wheel' as const },
   { img: '/ui/lobby/invite.webp', title: 'INVITE', sub: 'Bring a friend, you both get 2,500', modal: 'invite' as const },
 ];
@@ -185,7 +185,7 @@ export function Home({ session }: { session: Session }) {
         <button className={`sh-mega ${spinReady ? 'ready' : ''}`} onClick={() => setModal('wheel')} aria-label={spinReady ? 'Spin the mega wheel' : `Mega wheel in ${clock(b.spinReadyAt - now)}`}>
           {spinReady ? (
             <>
-              <span className="mega-peek" aria-hidden><WheelArt rotClass="mega-peek-rot" /></span>
+              <span className="mega-peek-full" aria-hidden><WheelArt rotClass="mega-peek-rot" /></span>
               <span className="sh-mega-tap">TAP TO SPIN</span>
             </>
           ) : (

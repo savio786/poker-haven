@@ -94,7 +94,7 @@
 .mw-collect:hover { filter: brightness(1.1); }
 
 /* ---------- Big chrome ring buttons (PLAY NOW / ONLINE LOBBY / TOURNAMENT) ---------- */
-.ring-btn { --r: clamp(120px, 17vw, 250px); position: relative; display: flex; flex-direction: column; align-items: center; transition: transform .15s; }
+.ring-btn { --r: clamp(110px, min(17vw, 33vh), 250px); position: relative; display: flex; flex-direction: column; align-items: center; transition: transform .15s; }
 .ring-btn:hover { transform: translateY(-4px); }
 .ring-btn:active { transform: scale(.97); }
 .ring { position: relative; width: var(--r); height: var(--r); border-radius: 50%; display: grid; place-items: center;
@@ -143,19 +143,19 @@
 .sh-avatar img { width: 100%; height: 100%; object-fit: cover; }
 
 .sh-main { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; align-items: center; gap: clamp(12px, 3vw, 40px); padding: clamp(10px, 2vw, 28px) clamp(10px, 2.4vw, 30px); }
-.sh-left { display: flex; flex-direction: column; gap: 14px; width: clamp(170px, 19vw, 260px); flex: none; }
-.sh-promo { position: relative; aspect-ratio: 5 / 6; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; overflow: hidden;
+.sh-left { display: flex; flex-direction: column; gap: 14px; width: clamp(170px, min(19vw, 36vh), 260px); flex: none; max-height: 100%; min-height: 0; }
+.sh-promo { position: relative; aspect-ratio: 5 / 6; flex: 0 1 auto; min-height: 0; padding: 10px 6px 26px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; overflow: hidden;
   background: radial-gradient(circle at 50% 30%, #5a2ed8, #2a0e8a 60%, #160552); border: 4px solid #e8e2ff; box-shadow: 0 0 0 3px #1a1030, 0 10px 24px rgba(0,0,0,.6); }
-.sh-promo img { width: 46%; filter: drop-shadow(0 0 10px rgba(255,200,61,.6)); }
-.sh-promo-title { font-size: clamp(40px, 5.6vw, 84px); line-height: .9; filter: drop-shadow(0 3px 0 #5a2c00); }
-.sh-promo-sub { font: 400 clamp(18px, 2vw, 28px)/1.05 var(--display); letter-spacing: 1px; color: #ffe08a; padding: 0 12px; text-shadow: 0 2px 0 #3a1a00; }
+.sh-promo img { width: min(42%, 12vh); flex: none; filter: drop-shadow(0 0 10px rgba(255,200,61,.6)); }
+.sh-promo-title { font-size: clamp(34px, min(5.6vw, 9vh), 84px); line-height: .9; filter: drop-shadow(0 3px 0 #5a2c00); }
+.sh-promo-sub { font: 400 clamp(14px, min(1.8vw, 3.2vh), 26px)/1.05 var(--display); letter-spacing: 1px; color: #ffe08a; padding: 0 12px; text-shadow: 0 2px 0 #3a1a00; }
 .sh-dots { position: absolute; bottom: 10px; display: flex; gap: 8px; }
 .sh-dots i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #aaa; }
 .sh-dots i.on { background: #9a8cff; border-color: #fff; }
 .sh-sparkles i { position: absolute; font-style: normal; font-size: 14px; color: #fff; text-shadow: 0 0 6px #fff, 0 0 12px #c9a6ff; animation: twinkle 2.2s infinite; pointer-events: none; }
 .sh-chips { display: flex; gap: 10px; justify-content: space-between; }
-.sh-chip { position: relative; flex: 1; aspect-ratio: 1 / 1.15; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: .95; font-family: var(--display); color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.4); border: 3px solid #ffcf4d; box-shadow: 0 0 0 2px #6a3c00, inset 0 3px 0 rgba(255,255,255,.3), 0 6px 14px rgba(0,0,0,.5); }
-.sh-chip img { width: 58%; margin-bottom: 2px; }
+.sh-chip { position: relative; flex: 1; height: clamp(74px, 15vh, 128px); flex-shrink: 0; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: .95; font-family: var(--display); color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.4); border: 3px solid #ffcf4d; box-shadow: 0 0 0 2px #6a3c00, inset 0 3px 0 rgba(255,255,255,.3), 0 6px 14px rgba(0,0,0,.5); }
+.sh-chip img { width: auto; height: 46%; margin-bottom: 2px; }
 .sh-chip b { font-weight: 400; font-size: clamp(16px, 1.8vw, 26px); letter-spacing: 1px; }
 .sh-chip small { font-size: clamp(10px, 1vw, 14px); letter-spacing: 1px; color: #ffe9a8; }
 .sh-chip.red { background: radial-gradient(circle at 50% 38%, #ff5a5a, #c4102a 55%, #6e0012); }
@@ -178,11 +178,13 @@
 .sh-mega-title b { font-weight: 400; font-variant-numeric: tabular-nums; color: #fff; }
 .sh-mega-bar { position: relative; width: 100%; height: 22px; border-radius: 999px; background: #050616; box-shadow: inset 0 2px 6px rgba(0,0,0,.8), 0 0 0 3px #3a3f66; overflow: hidden; }
 .sh-mega-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: linear-gradient(180deg, #9fe8ff, #19a8ff 50%, #0a5fd0); box-shadow: 0 0 12px #19a8ff; transition: width 1s linear; }
-.sh-mega.ready { justify-content: flex-start; padding: 0 10px; }
+.sh-mega.ready { flex-direction: row; justify-content: center; gap: clamp(8px, 1.2vw, 16px); padding: 0 10px; }
+.mega-peek-full { display: block; width: clamp(52px, 6.6vw, 86px); aspect-ratio: 1; flex: none; filter: drop-shadow(0 0 10px rgba(63,180,255,.6)); }
+.mega-peek-full .mw-art { width: 100% !important; height: 100% !important; }
 .sh-mega .mega-peek { display: block; width: min(214px, 96%); aspect-ratio: 2 / 1; flex: none; overflow: hidden; margin-top: 6px; position: relative; }
 .sh-mega .mega-peek .mw-art { width: 100%; }
 .mega-peek-rot { animation: megaPeek 14s linear infinite; }
-.sh-mega-tap { white-space: nowrap; position: absolute; bottom: 8%; left: 50%; translate: -50% 0; font: 400 clamp(18px, 2vw, 26px) var(--display); letter-spacing: 3px; color: #fff; padding: 2px 18px; border-radius: 999px; background: linear-gradient(180deg, #ff4fa8, #b0127a); border: 2px solid #ffd0ea; box-shadow: 0 0 14px #ff3fa4; animation: pulse 1.2s infinite; }
+.sh-mega-tap { white-space: nowrap; position: relative; font: 400 clamp(18px, 2vw, 26px) var(--display); letter-spacing: 3px; color: #fff; padding: 2px 18px; border-radius: 999px; background: linear-gradient(180deg, #ff4fa8, #b0127a); border: 2px solid #ffd0ea; box-shadow: 0 0 14px #ff3fa4; animation: pulse 1.2s infinite; }
 
 /* Modals in the Spade Haven style */
 .sh-modal-back { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(3,2,18,.66); animation: pop .18s; }
@@ -262,3 +264,21 @@
 .ring-bolt.b3 { top: 8%; left: 1%; transform: rotate(45deg); }
 .wheel-open .globe-canvas, .wheel-open .globe-fx *, .wheel-open .orbit-cards, .wheel-open .oc, .wheel-open .ring-label::after { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) { .globe-canvas, .globe-fx *, .orbit-cards, .oc, .ring-btn.blue .ring-label::after { animation: none !important; } }
+
+/* Narrow phones: the ready wheel sits above a small TAP TO SPIN label */
+@media (max-width: 760px) {
+  .sh-mega.ready { flex-direction: column; gap: 2px; padding: 6px 4px 0; }
+  .mega-peek-full { width: 44px; }
+  .sh-mega.ready .sh-mega-tap { font-size: 12px; padding: 0 8px; letter-spacing: 1px; }
+}
+/* Phones held sideways: drop the promo card and slim the bottom bar */
+@media (orientation: landscape) and (max-height: 520px) {
+  .sh-promo { display: none; }
+  .sh-left { justify-content: center; }
+  .sh-chip { height: clamp(64px, 22vh, 96px); }
+  .sh-bottom { height: 68px; }
+  .sh-mega { margin-top: -12px; }
+  .mega-peek-full { width: 46px; }
+  .sh-bottom > button:not(.sh-mega) img { height: 28px; }
+  .sh-bottom > button:not(.sh-mega) { font-size: 16px; }
+}
