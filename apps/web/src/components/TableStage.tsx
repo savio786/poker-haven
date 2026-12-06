@@ -342,7 +342,7 @@ export function TableStage({
       {/* Pot */}
       {hand && pot > 0 && (
         <div
-          key={`pot-${hand.board.length}`}
+          key={`pot-${pot}`}
           className="pot-pulse absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-[calc(var(--u)*0.6)] rounded-full bg-black/55 py-[calc(var(--u)*0.25)] pl-[calc(var(--u)*0.4)] pr-[calc(var(--u)*1.2)] shadow-lg"
           style={{ left: `${L.pot.x}%`, top: `${L.pot.y}%` }}
         >

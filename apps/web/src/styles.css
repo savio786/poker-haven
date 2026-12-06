@@ -89,9 +89,9 @@ body {
 .win-glow { animation: win-glow 1.1s ease-in-out infinite; }
 
 @keyframes pot-pulse {
-  0% { transform: translate(-50%, -50%) scale(1); }
-  40% { transform: translate(-50%, -50%) scale(1.12); }
-  100% { transform: translate(-50%, -50%) scale(1); }
+  0% { scale: 1; }
+  40% { scale: 1.06; }
+  100% { scale: 1; }
 }
 .pot-pulse { animation: pot-pulse 0.5s ease-out; }
 
