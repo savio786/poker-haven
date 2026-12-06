@@ -44,9 +44,14 @@ export const PORTRAIT: Layout = {
 
 const rad = (d: number) => (d * Math.PI) / 180;
 
-/** Slot 0 is bottom centre (the viewer); slots go clockwise around the table. */
+/**
+ * Slot 0 is bottom centre (the viewer); slots go clockwise around the table.
+ * Tables with an even number of seats (4, 6, 8) are spaced as if they had one seat more, so no seat
+ * lands at top centre: that spot is kept for the dealer. Heads-up keeps the player facing you.
+ */
 export function slotAngle(slot: number, n: number): number {
-  return 90 + (slot * 360) / n;
+  const ring = n % 2 === 0 && n > 2 ? n + 1 : n;
+  return 90 + (slot * 360) / ring;
 }
 
 /**
@@ -81,8 +86,7 @@ export function buttonPoint(L: Layout, seat: number, anchor: number, n: number):
   return onEllipse({ ...L.bet, rx: L.bet.rx + 4, ry: L.bet.ry + 3 }, a + 17);
 }
 
-/** Where the dealer stands: top centre, or off to the left when a seat is already at top centre. */
+/** Where the dealer stands: top centre, or off to the left at heads-up, where the other player sits at top centre. */
 export function dealerPoint(n: number): number {
-  const topSlotTaken = n % 2 === 0;
-  return topSlotTaken ? 30 : 50;
+  return n === 2 ? 30 : 50;
 }
