@@ -121,7 +121,7 @@
 .ring-btn.blue .ring-label { background: linear-gradient(180deg, #3a64f2, #12227f); }
 .ring-btn.purple .ring-label { background: linear-gradient(180deg, #a35cff, #4b14a8); }
 .ring-badge { position: absolute; bottom: calc(var(--r) * -.26); font: 400 calc(var(--r) * .1) var(--display); letter-spacing: 2px; color: #ffd0d6; border: 2px solid #ff3f55; border-radius: 8px; padding: 1px 12px; background: rgba(40,0,8,.55); white-space: nowrap;
-  text-shadow: 0 0 4px #ff2a3f, 0 0 12px #ff2a3f; box-shadow: 0 0 8px #ff2a3f, 0 0 20px rgba(255,42,63,.55), inset 0 0 8px rgba(255,42,63,.6); animation: neonFlicker 4s infinite; }
+  text-shadow: 0 0 4px #ff2a3f, 0 0 12px #ff2a3f; box-shadow: 0 0 8px #ff2a3f, 0 0 20px rgba(255,42,63,.55), inset 0 0 8px rgba(255,42,63,.6); }
 
 /* ---------- Start page frame ---------- */
 .sh-screen { position: fixed; inset: 0; display: flex; flex-direction: column; overflow: hidden; font-family: var(--body); color: #f6f3ff;
@@ -133,7 +133,7 @@
 .sh-coins { position: relative; display: flex; align-items: center; gap: 8px; height: clamp(40px, 5vw, 60px); padding: 0 clamp(44px, 5vw, 66px) 0 6px; border-radius: 999px; background: linear-gradient(180deg, #1c2a9a, #0b1260); border: 3px solid #6b7cff; box-shadow: inset 0 2px 8px rgba(0,0,0,.5); font: 400 clamp(24px, 3vw, 44px) var(--display); letter-spacing: 2px; }
 .sh-plus { position: absolute; right: 3px; width: clamp(32px, 4.2vw, 50px); height: clamp(32px, 4.2vw, 50px); border-radius: 50%; display: grid; place-items: center; font-size: clamp(22px, 3vw, 34px); line-height: 1; color: #fff; background: radial-gradient(circle at 40% 30%, #5cff98, #0e8a3b); border: 3px solid #d9ffe6; }
 .sh-free { position: relative; height: clamp(44px, 5.6vw, 70px); padding: 0 clamp(14px, 3vw, 44px); border-radius: 18px; font: 400 clamp(22px, 3.2vw, 46px) var(--display); letter-spacing: 3px; color: #f6fff2; background: linear-gradient(180deg, #34d86b, #0c7a30); border: 4px solid var(--gold); white-space: nowrap;
-  box-shadow: 0 0 0 3px #5a3500, 0 0 18px rgba(255,200,61,.5), inset 0 3px 0 rgba(255,255,255,.4); text-shadow: 0 2px 0 rgba(0,0,0,.4); animation: glowPulse 2.4s infinite; }
+  box-shadow: 0 0 0 3px #5a3500, 0 0 18px rgba(255,200,61,.5), inset 0 3px 0 rgba(255,255,255,.4); text-shadow: 0 2px 0 rgba(0,0,0,.4); animation: glowPulse 4s ease-in-out infinite; }
 .sh-free::before, .sh-free::after { content: ''; position: absolute; top: 50%; width: 16px; height: 16px; margin-top: -8px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff4b8, #e0a000 60%, #7a4a00); box-shadow: 0 0 0 2px #5a3500; }
 .sh-free::before { left: -11px; } .sh-free::after { right: -11px; }
 .sh-level { position: relative; isolation: isolate; display: flex; align-items: center; gap: 8px; height: clamp(40px, 5vw, 60px); padding: 0 clamp(14px, 2.4vw, 30px) 0 4px; border-radius: 999px; font: 400 clamp(22px, 3vw, 40px) var(--display); letter-spacing: 3px; background: linear-gradient(180deg, #2a1470, #150a40); border: 3px solid #c3a6ff; overflow: visible; white-space: nowrap; }
@@ -162,7 +162,7 @@
 .sh-chip.purple { background: radial-gradient(circle at 45% 35%, #8a5cff, #3a0ea8 60%, #1a0560); }
 .sh-chip.green { background: radial-gradient(circle at 45% 35%, #3fe07c, #0e8a3b 60%, #04431b); }
 .sh-tag { position: absolute; top: -11px; left: 50%; translate: -50% 0; font: 400 12px var(--display); letter-spacing: 1px; padding: 1px 8px; border-radius: 6px; background: #3a3a50; border: 2px solid #fff; white-space: nowrap; }
-.sh-tag.ready { background: linear-gradient(180deg, #34d86b, #0c7a30); animation: pulse 1.4s infinite; }
+.sh-tag.ready { background: linear-gradient(180deg, #34d86b, #0c7a30); box-shadow: 0 0 8px rgba(80,255,140,.6); }
 .sh-rings { flex: 1; display: flex; justify-content: space-around; align-items: center; gap: 8px; padding-bottom: 30px; }
 
 .sh-bottom { position: relative; z-index: 4; display: grid; grid-template-columns: 1fr 1fr minmax(180px, 360px) 1fr 1fr; align-items: end; height: clamp(84px, 11vw, 120px); background: linear-gradient(180deg, #0f1236, #06071a); }
@@ -184,7 +184,7 @@
 .sh-mega .mega-peek { display: block; width: min(214px, 96%); aspect-ratio: 2 / 1; flex: none; overflow: hidden; margin-top: 6px; position: relative; }
 .sh-mega .mega-peek .mw-art { width: 100%; }
 .mega-peek-rot { animation: megaPeek 14s linear infinite; }
-.sh-mega-tap { white-space: nowrap; position: relative; font: 400 clamp(18px, 2vw, 26px) var(--display); letter-spacing: 3px; color: #fff; padding: 2px 18px; border-radius: 999px; background: linear-gradient(180deg, #ff4fa8, #b0127a); border: 2px solid #ffd0ea; box-shadow: 0 0 14px #ff3fa4; animation: pulse 1.2s infinite; }
+.sh-mega-tap { white-space: nowrap; position: relative; font: 400 clamp(18px, 2vw, 26px) var(--display); letter-spacing: 3px; color: #fff; padding: 2px 18px; border-radius: 999px; background: linear-gradient(180deg, #ff4fa8, #b0127a); border: 2px solid #ffd0ea; box-shadow: 0 0 14px #ff3fa4; animation: breathe 2.6s ease-in-out infinite; }
 
 /* Modals in the Spade Haven style */
 .sh-modal-back { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(3,2,18,.66); animation: pop .18s; }
@@ -292,3 +292,7 @@
 /* Welcome page: fit the screen; if a tiny window still needs scrolling, scroll without a bar in the middle of the page */
 .welcome-col { scrollbar-width: none; }
 .welcome-col::-webkit-scrollbar { display: none; }
+
+/* A gentle swell instead of on/off blinking */
+@keyframes breathe { 50% { transform: scale(1.05); box-shadow: 0 0 22px #ff3fa4; } }
+@keyframes fadeSoft { from { opacity: 0; } to { opacity: 1; } }

@@ -143,7 +143,7 @@ export function Home({ session }: { session: Session }) {
             <span className="sh-sparkles" aria-hidden>
               <i style={{ top: '12%', left: '14%' }}>✦</i><i style={{ top: '22%', right: '12%', animationDelay: '.7s' }}>✦</i><i style={{ bottom: '24%', left: '10%', animationDelay: '1.3s' }}>✦</i>
             </span>
-            <img key={p.img} src={p.img} alt="" style={{ animation: 'pop .3s' }} />
+            <img key={p.img} src={p.img} alt="" style={{ animation: 'fadeSoft .6s ease-out' }} />
             <div className="sh-promo-title gold-text">{p.title}</div>
             <div className="sh-promo-sub">{p.sub}</div>
             <span className="sh-dots">{PROMOS.map((_, i) => <i key={i} className={i === promo ? 'on' : ''} />)}</span>
