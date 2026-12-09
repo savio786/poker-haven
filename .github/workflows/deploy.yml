@@ -27,8 +27,6 @@ jobs:
     environment:
       name: production
       url: https://poker.sedigitaltransformation.com
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,11 +37,22 @@ jobs:
       - run: npm run build
 
       - name: Check the Cloudflare secrets are set
+        # Pasting a token can bring along a line break, spaces, quotes or a "Bearer " prefix.
+        # Clean those off so a slightly messy paste still works; stop with a clear message otherwise.
+        env:
+          RAW_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+          if [ -z "$RAW_TOKEN" ]; then
             echo "::error::Add CLOUDFLARE_API_TOKEN under Settings → Secrets and variables → Actions. See DEPLOY.md."
             exit 1
           fi
+          clean=$(printf '%s' "$RAW_TOKEN" | tr -d '\r\n\t "'"'"'' | sed -E 's/^(Authorization:)?Bearer//I')
+          echo "::add-mask::$clean"
+          if ! printf '%s' "$clean" | grep -Eq '^[A-Za-z0-9_-]{30,}$'; then
+            echo "::error::CLOUDFLARE_API_TOKEN doesn't look like a Cloudflare token (it should be one word of letters, numbers, _ and -). Paste just the token into the secret again."
+            exit 1
+          fi
+          echo "CLOUDFLARE_API_TOKEN=$clean" >> "$GITHUB_ENV"
 
       - name: Apply database migrations
         working-directory: apps/worker
