@@ -52,6 +52,9 @@ jobs:
             echo "::error::CLOUDFLARE_API_TOKEN doesn't look like a Cloudflare token (it should be one word of letters, numbers, _ and -). Paste just the token into the secret again."
             exit 1
           fi
+          # Safe hints for troubleshooting (never the token itself): its length and whether it has Cloudflare's cfut_ prefix
+          case "$clean" in cfut_*) kind="cfut_ token";; *) kind="no cfut_ prefix";; esac
+          echo "Token looks like: ${#clean} characters, $kind"
           echo "CLOUDFLARE_API_TOKEN=$clean" >> "$GITHUB_ENV"
 
       - name: Apply database migrations
