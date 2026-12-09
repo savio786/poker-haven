@@ -9,6 +9,7 @@ import { TournamentsScreen } from './screens/Lobby';
 import { Home } from './screens/Home';
 import { OnlineLobby } from './screens/OnlineLobby';
 import { captureInvite } from './lib/home';
+import { setupInstall } from './lib/install';
 import { ProfileScreen } from './screens/Profile';
 import { TableScreen } from './screens/TableScreen';
 import { TournamentScreen } from './screens/TournamentScreen';
@@ -68,6 +69,7 @@ function App() {
 }
 
 captureInvite();
+setupInstall();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

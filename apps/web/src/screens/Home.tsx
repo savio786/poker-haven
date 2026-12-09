@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { MegaWheel, WheelArt } from '../components/MegaWheel';
 import { ProfileCard } from '../components/ProfileCard';
 import { GlobeOrbit } from '../components/GlobeOrbit';
+import { GetApp } from '../components/GetApp';
+import { useInstall } from '../lib/install';
 import { api, type Session } from '../lib/api';
 import { clock, Coin, fmt, PlayerPic, short, type HomeData } from '../lib/home';
 import { useMe } from '../lib/me';
 import { play, setSoundEnabled, soundEnabled } from '../lib/sound';
 
-type Modal = null | 'wheel' | 'free' | 'profile' | 'help' | 'settings' | 'invite';
+type Modal = null | 'wheel' | 'free' | 'profile' | 'help' | 'settings' | 'invite' | 'app';
 
 /** Ticks once a second so countdowns move. */
 function useNow(offset: number) {
@@ -36,6 +38,7 @@ export function Home({ session }: { session: Session }) {
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const now = useNow(offset);
+  const install = useInstall();
 
   const load = useCallback(async () => {
     try {
@@ -116,7 +119,12 @@ export function Home({ session }: { session: Session }) {
           <span className="sh-level-fill" style={{ width: `${Math.max(18, data.me.pct)}%` }} />
           <img src="/ui/lobby/crown.webp" alt="" className="h-[80%]" /> LEVEL {data.me.level}
         </div>
-        <div className="ml-auto flex gap-2">
+        <div className="ml-auto flex items-center gap-2">
+          {!install.installed && (
+            <button className="sh-getapp" onClick={() => setModal('app')} aria-label="Put Poker Haven on your desktop or home screen">
+              <span aria-hidden>⬇</span><span className="hidden md:inline">GET THE APP</span>
+            </button>
+          )}
           <button className="sh-roundbtn" onClick={() => setModal('help')} aria-label="Help">?</button>
           <button className="sh-roundbtn" onClick={() => setModal('settings')} aria-label="Settings">⚙</button>
         </div>
@@ -222,7 +230,8 @@ export function Home({ session }: { session: Session }) {
       {modal === 'invite' && <Invite data={data} onClose={() => setModal(null)} />}
       {modal === 'profile' && <ProfileCard playerId={data.me.id} avatars={data.avatars} onClose={() => setModal(null)} onChanged={load} />}
       {modal === 'help' && <Help onClose={() => setModal(null)} />}
-      {modal === 'settings' && <Settings admin={me?.user.role === 'admin'} guest={!!me?.user.isGuest} onClose={() => setModal(null)} onSignOut={signOut} />}
+      {modal === 'app' && <GetApp onClose={() => setModal(null)} />}
+      {modal === 'settings' && <Settings admin={me?.user.role === 'admin'} guest={!!me?.user.isGuest} onClose={() => setModal(null)} onSignOut={signOut} onApp={() => setModal('app')} />}
     </div>
   );
 }
@@ -346,6 +355,7 @@ function Help({ onClose }: { onClose: () => void }) {
     ['Tournament', 'A free weekly tournament every Saturday at 8 PM Eastern. Register in advance from the tournament page.'],
     ['Free coins', 'Collect +100 every hour, a daily gift that grows for 7 days, and a mega wheel spin every 4 hours.'],
     ['Practice', 'The practice table has a coach that explains your options. Find it at the top of the online lobby.'],
+    ['Get the app', 'Tap GET THE APP at the top to put Poker Haven on your desktop or phone home screen, so it opens with one click.'],
     ['Play money only', 'Coins and chips are for fun. They have no cash value and can never be bought, sold or withdrawn.'],
   ];
   return (
@@ -362,7 +372,7 @@ function Help({ onClose }: { onClose: () => void }) {
   );
 }
 
-function Settings({ admin, guest, onClose, onSignOut }: { admin: boolean; guest: boolean; onClose: () => void; onSignOut: () => void }) {
+function Settings({ admin, guest, onClose, onSignOut, onApp }: { admin: boolean; guest: boolean; onClose: () => void; onSignOut: () => void; onApp: () => void }) {
   const [sound, setSound] = useState(soundEnabled());
   return (
     <Shell title="SETTINGS" onClose={onClose}>
@@ -372,6 +382,7 @@ function Settings({ admin, guest, onClose, onSignOut }: { admin: boolean; guest:
           <input type="checkbox" className="h-6 w-6 accent-[#34d86b]" checked={sound} onChange={(e) => { setSound(e.target.checked); setSoundEnabled(e.target.checked); }} />
         </label>
         <a href="#/me" className="sh-pill blue">MY ACCOUNT &amp; HISTORY</a>
+        <button className="sh-pill purple" onClick={onApp}>ADD TO DESKTOP / HOME SCREEN</button>
         {guest && <a href="#/signin?mode=register" className="sh-pill">ADD AN EMAIL</a>}
         {admin && <a href="#/admin" className="sh-pill purple">ADMIN</a>}
         <button className="sh-pill gold" onClick={() => { onClose(); onSignOut(); }}>SIGN OUT</button>

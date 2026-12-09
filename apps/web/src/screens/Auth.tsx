@@ -4,6 +4,8 @@ import { useMe } from '../lib/me';
 import { ChipStack } from '../components/art';
 import { Page } from '../components/TopNav';
 import { clearInvite, pendingInvite } from '../lib/home';
+import { GetApp } from '../components/GetApp';
+import { isInstalledApp } from '../lib/install';
 
 type Mode = 'signin' | 'register' | 'guest' | 'forgot';
 
@@ -134,6 +136,7 @@ export function SignInScreen() {
   const { me } = useMe();
   const [mode, setMode] = useState<Mode | null>(me?.user.isGuest ? 'register' : asked === 'register' ? 'register' : asked === 'signin' ? 'signin' : null);
   const invited = !!pendingInvite();
+  const [app, setApp] = useState(false);
   return (
     <div className="sh-screen items-center justify-center">
       <img src="/brand/hostess-left.webp" alt="" className="hostess-l pointer-events-none absolute bottom-0 left-0 hidden h-[88%] max-w-[34%] object-contain object-left-bottom md:block" />
@@ -159,10 +162,12 @@ export function SignInScreen() {
               <button className="sh-pill w-full" style={{ minHeight: 62, fontSize: 30 }} onClick={() => setMode('signin')}>✉ SIGN IN WITH EMAIL</button>
               <button className="sh-pill gold w-full" style={{ minHeight: 62, fontSize: 30 }} onClick={() => setMode('register')}>NEW PLAYER? REGISTER</button>
               <button className="mt-1 font-display text-2xl tracking-widest text-white/85 underline decoration-white/40 underline-offset-4 hover:text-white" onClick={() => setMode('guest')}>CONTINUE AS GUEST</button>
+              {!isInstalledApp() && <button className="sh-getapp mx-auto mt-2" onClick={() => setApp(true)}><span aria-hidden>⬇</span> GET THE APP</button>}
             </div>
           </>
         )}
       </div>
+      {app && <GetApp onClose={() => setApp(false)} />}
     </div>
   );
 }
