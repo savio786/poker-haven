@@ -189,12 +189,12 @@ export function Home({ session }: { session: Session }) {
       {/* ---------- bottom nav ---------- */}
       <nav className="sh-bottom" aria-label="More">
         <button onClick={() => (location.hash = '/leaderboard')}><img src="/ui/lobby/podium.webp" alt="" />LEADERS</button>
-        <button onClick={() => setModal('profile')}><img src="/ui/lobby/crown.webp" alt="" />TROPHIES</button>
+        <button onClick={() => setModal('profile')}><img src="/ui/trophy.webp" alt="" />TROPHY</button>
         <button className={`sh-mega ${spinReady ? 'ready' : ''}`} onClick={() => setModal('wheel')} aria-label={spinReady ? 'Spin the mega wheel' : `Mega wheel in ${clock(b.spinReadyAt - now)}`}>
           {spinReady ? (
             <>
-              <span className="mega-peek-full" aria-hidden><WheelArt rotClass="mega-peek-rot" /></span>
-              <span className="sh-mega-tap">TAP TO SPIN</span>
+              <span className="mega-peek-half" aria-hidden><WheelArt rotClass="mega-peek-rot" /></span>
+              <span className="sh-mega-spin">SPIN!</span>
             </>
           ) : (
             <>
