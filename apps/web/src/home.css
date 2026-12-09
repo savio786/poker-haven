@@ -144,7 +144,7 @@
 
 .sh-main { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; align-items: center; gap: clamp(12px, 3vw, 40px); padding: clamp(10px, 2vw, 28px) clamp(10px, 2.4vw, 30px); }
 .sh-left { display: flex; flex-direction: column; gap: 14px; width: clamp(170px, min(19vw, 36vh), 260px); flex: none; max-height: 100%; min-height: 0; }
-.sh-promo { position: relative; aspect-ratio: 5 / 6; flex: 0 1 auto; min-height: 0; padding: 10px 6px 26px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; overflow: hidden;
+.sh-promo { position: relative; aspect-ratio: 5 / 6; flex: 0 1 auto; min-height: 0; padding: 10px 6px 34px; justify-content: space-evenly; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; overflow: hidden;
   background: radial-gradient(circle at 50% 30%, #5a2ed8, #2a0e8a 60%, #160552); border: 4px solid #e8e2ff; box-shadow: 0 0 0 3px #1a1030, 0 10px 24px rgba(0,0,0,.6); }
 .sh-promo img { width: min(42%, 12vh); flex: none; filter: drop-shadow(0 0 10px rgba(255,200,61,.6)); }
 .sh-promo-title { font-size: clamp(34px, min(5.6vw, 9vh), 84px); line-height: .9; filter: drop-shadow(0 3px 0 #5a2c00); }

@@ -23,7 +23,7 @@ function useNow(offset: number) {
 }
 
 const PROMOS = [
-  { img: '/ui/trophy.webp', title: 'WEEKLY', sub: 'Free tournament every Saturday, 8 PM ET', href: '#/tournaments' },
+  { img: '/ui/trophy.webp', title: 'WEEKLY', sub: 'Free tournament, Saturdays 8 PM ET', href: '#/tournaments' },
   { img: '/ui/lobby/coins.webp', title: 'FREE', sub: 'Spin the mega wheel every 4 hours', modal: 'wheel' as const },
   { img: '/ui/lobby/invite.webp', title: 'INVITE', sub: 'Bring a friend, you both get 2,500', modal: 'invite' as const },
 ];
