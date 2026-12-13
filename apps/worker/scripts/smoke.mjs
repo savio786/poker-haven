@@ -126,7 +126,8 @@ try {
   // Leave from any earlier run of this script.
   players.forEach((p, i) => {
     p.autoplay = true;
-    p.send({ t: 'sit', seat: i + 1 + ((tag % 3) * 3), buyIn: 5000 });
+    // Spread out (1/4/7, 2/5/8 or 3/6/9) so the house bot, which takes the seat after the first player, never collides.
+    p.send({ t: 'sit', seat: i * 3 + 1 + (tag % 3), buyIn: 5000 });
   });
   await waitFor(() => players.every((p) => p.of('hand_start').length >= 1), 10_000, 'first hand');
   check('a hand starts once players sit', true);
@@ -154,8 +155,11 @@ try {
 
   const acks = players.flatMap((p) => p.of('ack'));
   check('a repeated actionId is answered as a duplicate, not acted on twice', acks.some((a) => a.duplicate === true));
-  const totals = Object.values(players[0].of('hand_end').at(-1).finalStacks).reduce((a, b) => a + b, 0);
-  check('no chips created or lost', totals === 15_000, `${totals}`);
+  // Every hand must end with the same chips on the table it started with (the house bot's included).
+  const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+  const starts = players[0].of('hand_start').map((h) => h.seats.reduce((a, x) => a + x.stack, 0));
+  const ends = players[0].of('hand_end').map((e) => sum(e.finalStacks));
+  check('no chips created or lost', ends.length > 0 && ends.every((t, i) => t === starts[i]), `start ${starts.join('/')} end ${ends.join('/')}`);
 
   // Hand history in D1
   await sleep(500);
