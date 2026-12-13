@@ -10,6 +10,8 @@ import { Coin } from '../lib/home';
 import { play } from '../lib/sound';
 import { useEffect, useMemo, useState } from 'react';
 import { winChance } from '../lib/coach';
+import { usePrefs } from '../lib/prefs';
+import { emoteEmoji, emoteText } from './QuickChat';
 import type { FxEvent } from '../state/table';
 
 const titleCase = (t: string) => t.replace(/\b\w/g, (c) => c.toUpperCase());
@@ -144,6 +146,7 @@ export function TableStage({
   const { table, hand, seats, mySeat, turn } = state;
   const felt = FELTS[useCosmetics().felt] ?? FELTS.vegas;
   const strength = useMyStrength(state);
+  const prefs = usePrefs();
   const [picker, setPicker] = useState<null | { kind: 'tip' } | { kind: 'gift'; toId: string; name: string; x: number; y: number }>(null);
   if (!table) return null;
   const n = table.maxSeats;
@@ -352,7 +355,7 @@ export function TableStage({
       )}
 
       {/* Board */}
-      <div className="absolute flex -translate-x-1/2 -translate-y-1/2" style={{ left: `${L.board.x}%`, top: `${L.board.y}%`, gap: 'calc(var(--u) * 0.6)' }}>
+      <div className="board-cards absolute flex -translate-x-1/2 -translate-y-1/2" style={{ left: `${L.board.x}%`, top: `${L.board.y}%`, gap: 'calc(var(--u) * 0.6)' }}>
         {Array.from({ length: 5 }, (_, i) => {
           const c = hand?.board[i] as Card | undefined;
           const usedByWinner = handOver && c && winners.some((w) => hand?.players[w.seat]?.best5?.includes(c));
@@ -471,6 +474,22 @@ export function TableStage({
             onRemoveBot={s.bot && mySeat !== null && onRemoveBot ? () => onRemoveBot(seatNo) : undefined}
             deal={{ animate: animateDeal, dx, dy, delays: [order * 90, (order + dealOrder.length) * 90] }}
           />
+        );
+      })}
+      {/* Quick-chat bubbles over the players */}
+      {state.emotes.filter((e) => Date.now() - e.at < 4_000 && (prefs.chat || e.seat === mySeat) && seats[e.seat]).map((e) => {
+        const p = px(seatPoint(L, e.seat, anchor, n));
+        const sz = (e.seat === mySeat ? seatSize + 0.8 : seatSize) * u;
+        // your own bubble sits above your cards on phones, where the cards are over your picture
+        const lift = e.seat === mySeat ? u * (L.portrait ? 2.6 + seatSize * 0.95 : 3.4) : 0;
+        const emoji = emoteEmoji(e.key);
+        return emoji ? (
+          <span key={e.id} className="emote-pop pointer-events-none absolute z-40" style={{ left: p.x, top: p.y - lift - sz * 0.55, fontSize: sz * 0.62 }} aria-hidden>{emoji}</span>
+        ) : (
+          <span key={e.id} className="speech pointer-events-none absolute z-40 whitespace-nowrap rounded-2xl border-2 border-[#f4e3bd] bg-white px-[calc(var(--u)*1.1)] py-[calc(var(--u)*0.35)] font-semibold text-[#3a0a16] shadow-[0_6px_16px_rgba(0,0,0,.6)]"
+            style={{ left: p.x, top: p.y - lift - sz * 0.62, fontSize: Math.max(13, u * 1.55) }} aria-hidden>
+            {emoteText(e.key)}
+          </span>
         );
       })}
       {picker?.kind === 'tip' && onTip && (

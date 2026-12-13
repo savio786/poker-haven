@@ -4,6 +4,7 @@ import { layout, sendEmail } from './email.js';
 import type { Env } from './env.js';
 import { appUrl } from './http.js';
 import type { Award } from './rewards.js';
+import { pushTo } from './push.js';
 
 export type Kind = 'reg_open' | 'starts_soon' | 'started' | 'eliminated' | 'result' | 'badge' | 'system';
 
@@ -38,9 +39,11 @@ export async function unsubscribeUrl(env: Env, userId: string): Promise<string> 
 
 export async function notify(env: Env, n: Notice): Promise<void> {
   const payload = JSON.stringify({ title: n.title, body: n.body, link: n.link ?? null });
-  await env.DB.prepare(
+  const inApp = await env.DB.prepare(
     `INSERT OR IGNORE INTO notifications (id, user_id, kind, payload_json, channel, sent_at, ref_id, created_at) VALUES (?1, ?2, ?3, ?4, 'in_app', ?5, ?6, ?5)`,
   ).bind(crypto.randomUUID(), n.userId, n.kind, payload, Date.now(), n.refId ?? null).run();
+  // The same notice as an alert on their phone or computer, if they turned alerts on (once, like the notice).
+  if (inApp.meta.changes === 1) await pushTo(env, n.userId, { title: n.title, body: n.body, link: n.link, tag: n.kind }).catch(() => 0);
   if (!n.email) return;
 
   const user = await env.DB.prepare(
@@ -99,6 +102,17 @@ export async function sendStartReminders(env: Env, now: number) {
         link: `#/t/${t.id}`,
         email: { subject: `Starting soon: ${t.name}`, button: 'Go to the tournament' },
       });
+      // A last call when it's minutes away (an alert and an in-app notice; no second email).
+      if (t.starts_at - now <= 20 * 60_000) {
+        await notify(env, {
+          userId: p.user_id,
+          kind: 'starts_soon',
+          refId: `${t.id}:last-call`,
+          title: `${t.name} starts in ${mins} minutes!`,
+          body: 'Open Poker Haven now so you’re ready for the first hand.',
+          link: `#/t/${t.id}`,
+        });
+      }
     }
   }
 }

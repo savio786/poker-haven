@@ -221,6 +221,10 @@ export function newRoomState(config: TableConfig): RoomState {
   };
 }
 
+/** The quick-chat phrases and reactions the client can show. Keys only, so no typed text ever reaches the table. */
+export const EMOTES = new Set(['gl', 'nh', 'gg', 'ty', 'wow', 'oops', 'think', 'hurry', 'laugh', 'fire', 'clap', 'cool', 'cry', 'angry', 'heart', 'party']);
+export const EMOTE_GAP_MS = 2_500;
+
 const err = (code: string, message: string, extra: Record<string, unknown> = {}): ServerMsg => ({ t: 'error', code, message, ...extra });
 
 /* ------------------------------------------------------------------ */
@@ -240,6 +244,9 @@ export class TableRoom {
     public state: RoomState,
     private deps: RoomDeps,
   ) {}
+
+  /** When each player last sent a quick chat (memory only; resets if the table sleeps). */
+  private emoteAt = new Map<string, number>();
 
   /* ---------- entry points (each returns the effects to carry out) ---------- */
 
@@ -294,6 +301,9 @@ export class TableRoom {
         break;
       case 'ping':
         this.send(user.id, { t: 'pong', ts: msg.ts ?? null, now }, false);
+        break;
+      case 'emote':
+        this.emote(user, msg.key, now);
         break;
       default:
         this.send(user.id, err('bad_message', `unknown message type ${String(msg.t)}`), false);
@@ -967,6 +977,18 @@ export class TableRoom {
   private send(to: string, msg: ServerMsg, sequenced = true) {
     if (sequenced) this.sequence(to, msg);
     this.out.push({ to, msg });
+  }
+
+  /** Quick chat: only preset phrases and emoji (nothing typed), one every few seconds per player. */
+  private emote(user: User, key: unknown, now: number) {
+    const seat = this.seatOf(user.id);
+    if (!seat || seat.bot) return this.send(user.id, err('not_seated', 'sit down to chat'), false);
+    if (typeof key !== 'string' || !EMOTES.has(key)) return this.send(user.id, err('bad_message', 'unknown quick chat'), false);
+    const last = this.emoteAt.get(user.id);
+    if (last !== undefined && now - last < EMOTE_GAP_MS) return this.send(user.id, err('slow_down', 'one message every few seconds'), false);
+    this.emoteAt.set(user.id, now);
+    // Not sequenced: a chat bubble is a moment, not part of the table's history.
+    this.out.push({ to: null, msg: { t: 'emote', seat: seat.seat, key } });
   }
 
   private broadcast(msg: ServerMsg) {

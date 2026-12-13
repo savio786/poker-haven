@@ -2,20 +2,30 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ActionType } from '@poker-haven/engine';
 import { chips, potSizedTo, type TableState } from '../state/table';
 
+/** What to do automatically when your turn comes ("act ahead"). */
+export type PreAct = { kind: 'checkfold' | 'check' | 'callany' } | { kind: 'call'; amount: number };
+
+/** Chips you'd need to put in to call right now (0 = you can check). */
+export function toCallNow(state: TableState): number {
+  const me = state.mySeat !== null ? state.hand?.players[state.mySeat] : undefined;
+  if (!state.hand || !me) return 0;
+  return Math.max(0, Math.min(me.stack, state.hand.currentBet - me.committed));
+}
+
 export function ActionBar({
   state,
   pending,
   act,
-  preFold,
-  setPreFold,
+  pre,
+  setPre,
   onShow,
   canShow,
 }: {
   state: TableState;
   pending: boolean;
   act: (k: ActionType, amount?: number) => void;
-  preFold: boolean;
-  setPreFold: (v: boolean) => void;
+  pre: PreAct | null;
+  setPre: (v: PreAct | null) => void;
   onShow: () => void;
   canShow: boolean;
 }) {
@@ -66,14 +76,14 @@ export function ActionBar({
   if (!table) return null;
 
   // One panel that never changes shape: when it isn't your turn the same controls stay in place, dimmed,
-  // so nothing jumps around. The Fold button doubles as "Check / Fold when it's my turn".
+  // so nothing jumps around. While you wait, the three buttons become act-ahead boxes.
   const active = !!legal;
   const inHand = !!me && !me.folded && !hand?.result;
   const turnName = turn ? state.seats[turn.seat]?.name?.replace(/ \(bot\)$/, '') ?? 'player' : null;
   const status =
     mySeat === null ? 'Choose an empty seat to sit down, or just watch.'
     : active ? 'Your turn'
-    : inHand && turnName ? `Waiting for ${turnName}…`
+    : inHand && turnName ? (pre ? `Waiting for ${turnName}… (ready to act)` : `Waiting for ${turnName}…`)
     : me?.folded ? 'You folded. Next hand soon.'
     : hand?.result ? 'Next hand starting…'
     : 'Waiting for the next hand…';
@@ -127,35 +137,56 @@ export function ActionBar({
           </div>
         </div>
         <div className="grid grid-cols-3 gap-2 md:w-[440px]">
-          {active ? (
-            <button type="button" disabled={pending} className={`btn btn-fold h-16 text-2xl ${dim}`} onClick={() => act('fold')}>Fold</button>
+          {!active && inHand && !canShow ? (
+            // Act ahead: tick one and it happens the moment it's your turn.
+            (() => {
+              const owe = toCallNow(state);
+              const opts: { key: string; label: React.ReactNode; v: PreAct; cls: string; hint: string }[] = owe > 0
+                ? [
+                    { key: 'checkfold', label: 'Fold', v: { kind: 'checkfold' }, cls: 'btn-fold', hint: 'Fold when it is your turn (or check, if nobody bets)' },
+                    { key: 'call', label: <>Call<span className="block text-sm">{chips(owe)}</span></>, v: { kind: 'call', amount: owe }, cls: 'btn-call', hint: `Call ${chips(owe)} when it is your turn. Cancelled if someone raises.` },
+                    { key: 'callany', label: 'Call any', v: { kind: 'callany' }, cls: 'btn-raise', hint: 'Call whatever the bet is when it is your turn' },
+                  ]
+                : [
+                    { key: 'checkfold', label: 'Check / Fold', v: { kind: 'checkfold' }, cls: 'btn-fold', hint: 'Check if you can, otherwise fold' },
+                    { key: 'check', label: 'Check', v: { kind: 'check' }, cls: 'btn-call', hint: 'Check when it is your turn. Cancelled if someone bets.' },
+                    { key: 'callany', label: 'Call any', v: { kind: 'callany' }, cls: 'btn-raise', hint: 'Check, or call whatever the bet is, when it is your turn' },
+                  ];
+              return opts.map((o) => {
+                const on = pre?.kind === o.v.kind;
+                return (
+                  <button key={o.key} type="button" aria-pressed={on} title={o.hint}
+                    className={`btn ${o.cls} h-16 text-base leading-tight ${on ? 'ring-2 ring-gold-300' : 'opacity-60 saturate-50 hover:opacity-90'}`}
+                    onClick={() => setPre(on ? null : o.v)}>
+                    <span className="mr-1" aria-hidden>{on ? '☑' : '☐'}</span>{o.label}
+                  </button>
+                );
+              });
+            })()
           ) : (
-            <button
-              type="button"
-              disabled={!inHand}
-              aria-pressed={preFold}
-              className={`btn btn-fold h-16 text-base leading-tight ${dim} ${preFold && inHand ? 'ring-2 ring-gold-300' : ''}`}
-              onClick={() => setPreFold(!preFold)}
-              title="Check if you can, otherwise fold, as soon as it's your turn"
-            >
-              <span className="mr-1">{preFold && inHand ? '☑' : '☐'}</span>Check / Fold
-            </button>
+            <>
+              {active ? (
+                <button type="button" disabled={pending} className={`btn btn-fold h-16 text-2xl ${dim}`} onClick={() => act('fold')}>Fold</button>
+              ) : (
+                <button type="button" disabled className={`btn btn-fold h-16 text-2xl ${dim}`}>Fold</button>
+              )}
+              {canShow ? (
+                <button type="button" className="btn btn-gold h-16 text-xl" onClick={onShow}>Show cards</button>
+              ) : active && legal!.canCheck ? (
+                <button type="button" disabled={pending} className={`btn btn-call h-16 text-2xl ${dim}`} onClick={() => act('check')}>Check</button>
+              ) : active ? (
+                <button type="button" disabled={pending} className={`btn btn-call h-16 text-2xl leading-none ${dim}`} onClick={() => act('call')}>
+                  Call<span className="block text-lg">{chips(legal!.callAmount)}</span>
+                </button>
+              ) : (
+                <button type="button" disabled className={`btn btn-call h-16 text-2xl ${dim}`}>Check</button>
+              )}
+              <button type="button" disabled={!active || pending || !canAggress} className={`btn btn-raise h-16 text-2xl leading-none ${dim}`} onClick={doRaise}>
+                {isAllIn ? 'All-in' : legal?.canBet ? 'Bet' : 'Raise'}
+                {sizing && <span className="block text-lg">{isAllIn ? chips(maxTo) : `${legal!.canBet ? '' : 'to '}${chips(amount)}`}</span>}
+              </button>
+            </>
           )}
-          {canShow ? (
-            <button type="button" className="btn btn-gold h-16 text-xl" onClick={onShow}>Show cards</button>
-          ) : active && legal!.canCheck ? (
-            <button type="button" disabled={pending} className={`btn btn-call h-16 text-2xl ${dim}`} onClick={() => act('check')}>Check</button>
-          ) : active ? (
-            <button type="button" disabled={pending} className={`btn btn-call h-16 text-2xl leading-none ${dim}`} onClick={() => act('call')}>
-              Call<span className="block text-lg">{chips(legal!.callAmount)}</span>
-            </button>
-          ) : (
-            <button type="button" disabled className={`btn btn-call h-16 text-2xl ${dim}`}>Check</button>
-          )}
-          <button type="button" disabled={!active || pending || !canAggress} className={`btn btn-raise h-16 text-2xl leading-none ${dim}`} onClick={doRaise}>
-            {isAllIn ? 'All-in' : legal?.canBet ? 'Bet' : 'Raise'}
-            {sizing && <span className="block text-lg">{isAllIn ? chips(maxTo) : `${legal!.canBet ? '' : 'to '}${chips(amount)}`}</span>}
-          </button>
         </div>
       </div>
     </Shell>

@@ -4,6 +4,7 @@ import { ProfileCard } from '../components/ProfileCard';
 import { GlobeOrbit } from '../components/GlobeOrbit';
 import { GetApp } from '../components/GetApp';
 import { useInstall } from '../lib/install';
+import { ComfortSettings } from '../components/Comfort';
 import { api, type Session } from '../lib/api';
 import { clock, Coin, fmt, PlayerPic, short, type HomeData } from '../lib/home';
 import { useMe } from '../lib/me';
@@ -381,6 +382,7 @@ function Settings({ admin, guest, onClose, onSignOut, onApp }: { admin: boolean;
           <span className="font-display text-2xl tracking-wider">SOUND</span>
           <input type="checkbox" className="h-6 w-6 accent-[#34d86b]" checked={sound} onChange={(e) => { setSound(e.target.checked); setSoundEnabled(e.target.checked); }} />
         </label>
+        <ComfortSettings />
         <a href="#/me" className="sh-pill blue">MY ACCOUNT &amp; HISTORY</a>
         <button className="sh-pill purple" onClick={onApp}>ADD TO DESKTOP / HOME SCREEN</button>
         {guest && <a href="#/signin?mode=register" className="sh-pill">ADD AN EMAIL</a>}

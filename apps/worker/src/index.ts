@@ -8,6 +8,8 @@ import { registerAccountRoutes } from './accounts.js';
 import { registerMeRoutes } from './me.js';
 import { getWeekly, registerAdminRoutes, structureFrom } from './admin.js';
 import { announceRegistration, notifyResults, sendStartReminders } from './notify.js';
+import { registerPushRoutes, sendSpinReady } from './push.js';
+import { SPIN_EVERY } from './home.js';
 import { awardTournament, ensureSeason } from './rewards.js';
 import { clock, scanner } from './heavy-do.js';
 import { polishHandler } from './coach-ai.js';
@@ -208,6 +210,7 @@ app.get('/api/v1/me/hands', async (c) => {
 });
 
 registerHomeRoutes(app);
+registerPushRoutes(app);
 
 /* ---------- coach ---------- */
 
@@ -329,6 +332,7 @@ export async function runScheduled(env: Env, _source: string, now: number) {
   if (new Date(now).getUTCMinutes() < 15) await scanner(env).detect(now - 2 * 3_600_000);
   await ensureWeekly(env, now);
   await sendStartReminders(env, now);
+  await sendSpinReady(env, now, SPIN_EVERY).catch((e) => console.error('spin alerts', e));
   await catchUpAwards(env);
 }
 

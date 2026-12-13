@@ -111,6 +111,8 @@ export interface TableState {
   notice: { id: number; text: string; tone: 'info' | 'error' | 'win' } | null;
   /** Recent tips and gifts, for their animations. */
   fx: FxEvent[];
+  /** Recent quick-chat bubbles. */
+  emotes: { id: string; seat: number; key: string; at: number }[];
 }
 
 export interface FxEvent {
@@ -136,6 +138,7 @@ export const initialTableState = (me: TableState['me']): TableState => ({
   history: [],
   notice: null,
   fx: [],
+  emotes: [],
 });
 
 /* ------------------------------------------------------------------ */
@@ -378,6 +381,9 @@ export function reduce(s: TableState, m: ServerMsg, clientNow: number): TableSta
     case 'hold':
       if (!s.table) return s;
       return { ...s, table: { ...s.table, hold: m.hold, holdReason: m.hold ? m.reason : null } };
+
+    case 'emote':
+      return { ...s, emotes: [...s.emotes.filter((e) => clientNow - e.at < 6_000 && e.seat !== m.seat), { id: `${m.seat}-${clientNow}`, seat: m.seat as number, key: m.key as string, at: clientNow }] };
 
     case 'fx':
       return { ...s, fx: [...s.fx.filter((e) => clientNow - e.at < 120_000), { ...(m as unknown as FxEvent), at: clientNow }].slice(-12) };

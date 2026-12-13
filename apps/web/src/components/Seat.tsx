@@ -181,7 +181,7 @@ export function Seat({ seat, player, isMe, turn, now, style, deal, portrait, han
           )}
         </div>
         <div
-          className={`relative z-10 -mt-[calc(var(--u)*1.4)] flex flex-col items-center rounded-[calc(var(--u)*0.8)] border border-[#d8ad55]/70 bg-gradient-to-b from-[#1d1418]/95 to-[#070405]/95 px-[calc(var(--u)*1.3)] py-[calc(var(--u)*0.15)] shadow-[inset_0_1px_0_rgba(255,226,160,0.2),0_3px_10px_rgba(0,0,0,0.75)] ${isMe ? 'border-[#ffe7a3]' : ''}`}
+          className={`seat-plate relative z-10 -mt-[calc(var(--u)*1.4)] flex flex-col items-center rounded-[calc(var(--u)*0.8)] border border-[#d8ad55]/70 bg-gradient-to-b from-[#1d1418]/95 to-[#070405]/95 px-[calc(var(--u)*1.3)] py-[calc(var(--u)*0.15)] shadow-[inset_0_1px_0_rgba(255,226,160,0.2),0_3px_10px_rgba(0,0,0,0.75)] ${isMe ? 'border-[#ffe7a3]' : ''}`}
           style={{ minWidth: `calc(var(--u) * ${size * 0.95})` }}
         >
           <span className="max-w-[calc(var(--u)*12)] truncate text-[calc(var(--u)*1.35)] font-medium leading-tight text-cream/90">

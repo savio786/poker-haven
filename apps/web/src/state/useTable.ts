@@ -118,6 +118,7 @@ export function useTable(tableId: string, session: Session) {
     sitOut: () => send({ t: 'sit_out' }),
     sitIn: () => send({ t: 'sit_in' }),
     addBot: () => send({ t: 'add_bot' }),
+    emote: (key: string) => send({ t: 'emote', key }),
     removeBot: (seat: number) => send({ t: 'remove_bot', seat }),
     show: () => state.hand && send({ t: 'show', handId: state.hand.handId }),
   };
